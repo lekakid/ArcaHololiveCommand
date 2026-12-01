@@ -87,7 +87,7 @@ src/
 
 - 이름: 화면에 보이는 이름은 `홀로라이브 커맨드`, 클라이언트 id(`client.js`·`settings/index.js`·시작 지연 장치)는 `hololive-command`, 로그 접두어는 `[HololiveCommand]`, 빌드 파일은 `HololiveCommand.user.js`, 패키지 이름(`package.json`의 `name`)은 `arca-hololive-command`, 머리글은 `@name ArcaHololiveCommand`·`@namespace LeKAKiD`(아카커맨드와 같은 namespace)다.
 - 설명은 `package.json`의 `description`과 머리글 `@description`(`userscript.meta.js`)에 같은 글로 둔다: `아카라이브 커맨드에서 홀로라이브 관련 명령어 구현 스크립트`. 바꿀 때는 둘을 함께 고친다(디버그 빌드의 머리글에만 ` (디버그 빌드)`를 붙인다).
-- 옛 이름이 남은 곳: 사이트 localStorage 키 접두어 `ArcaHoloAssistant:`(`platform/local-cache.js`, 저장해 둔 사진·twemoji).
+- 사이트 localStorage 키 접두어(`platform/local-cache.js`, 저장해 둔 사진·twemoji)는 `ArcaHololiveCommand:`다.
 
 ### 폴더 사이 import 방향
 
