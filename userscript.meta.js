@@ -14,7 +14,7 @@ export default function userscriptMeta({ version, debug }) {
     author: 'LeKAKiD',
     license: 'MIT',
     version,
-    description: `홀로라이브 커맨드: 아카라이브 홀로라이브 명령어 (아카커맨드 필요)${debug ? ' (디버그 빌드)' : ''}`,
+    description: `아카라이브 커맨드에서 홀로라이브 관련 명령어 구현 스크립트${debug ? ' (디버그 빌드)' : ''}`,
     match: ['https://arca.live/b/*'],
     'run-at': 'document-idle',
     // Apps Script 웹 앱 (멤버 목록·환율). 응답이 googleusercontent.com으로 리디렉션된다
