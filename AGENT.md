@@ -85,8 +85,9 @@ src/
    └─ twemoji.js     # 이모지 → 인라인 SVG (엔진 command/ui/twemoji.js의 복사본)
 ```
 
-- 이름: 화면에 보이는 이름은 `홀로라이브 커맨드`, 클라이언트 id(`client.js`·`settings/index.js`·시작 지연 장치)는 `hololive-command`, 로그 접두어는 `[HololiveCommand]`, 빌드 파일은 `HololiveCommand.user.js`다.
-- 바꾸지 않는 옛 이름: 머리글 `@name ArcaHoloAssistant`·`@namespace QoLH`(설치한 홀생도우미가 이 스크립트로 업데이트되고 설정이 남게), 사이트 localStorage 키 접두어 `ArcaHoloAssistant:`(`platform/local-cache.js`, 저장해 둔 사진·twemoji).
+- 이름: 화면에 보이는 이름은 `홀로라이브 커맨드`, 클라이언트 id(`client.js`·`settings/index.js`·시작 지연 장치)는 `hololive-command`, 로그 접두어는 `[HololiveCommand]`, 빌드 파일은 `HololiveCommand.user.js`, 패키지 이름(`package.json`의 `name`)은 `arca-hololive-command`, 머리글은 `@name ArcaHololiveCommand`·`@namespace LeKAKiD`(아카커맨드와 같은 namespace)다.
+- 설명은 `package.json`의 `description`과 머리글 `@description`(`userscript.meta.js`)에 같은 글로 둔다: `아카라이브 커맨드에서 홀로라이브 관련 명령어 구현 스크립트`. 바꿀 때는 둘을 함께 고친다(디버그 빌드의 머리글에만 ` (디버그 빌드)`를 붙인다).
+- 옛 이름이 남은 곳: 사이트 localStorage 키 접두어 `ArcaHoloAssistant:`(`platform/local-cache.js`, 저장해 둔 사진·twemoji).
 
 ### 폴더 사이 import 방향
 
@@ -294,7 +295,6 @@ export default {
   - 패키지에 딸린 실행 파일은 `npx` 대신 `pnpm exec`로 부른다(예: `pnpm exec clasp …`).
 - 번들러: Vite + `vite-plugin-monkey`. 저장소 루트에 `vite.config.js`·`userscript.meta.js`·`jsconfig.json`이 있고 진입점은 `src/main.js`다. 기능 폴더의 CSS는 JS에서 import하면 빌드 시 스크립트에 함께 묶인다.
 - 유저스크립트 머리글(`==UserScript==`)은 `userscript.meta.js`에서 정의하고 `vite.config.js`가 플러그인에 넘긴다. 메타데이터를 바꿀 때는 `userscript.meta.js`만 고친다.
-  - `@name ArcaHoloAssistant`·`@namespace QoLH`는 바꾸지 않는다(설치한 홀생도우미가 이 스크립트로 이어지고 설정이 남게).
   - `@updateURL`·`@downloadURL`은 배포 빌드에만 넣는다(최신 Release의 `HololiveCommand.meta.js`·`HololiveCommand.user.js`). 디버그 빌드·개발 서버로 설치한 것이 배포본으로 바뀌지 않게 하기 위해서다. 배포 빌드는 `metaFileName`으로 `HololiveCommand.meta.js`도 만든다.
 - `@grant`는 `autoGrant`가 코드에서 쓴 `GM_*` API를 찾아 자동으로 채운다. 직접 나열하지 않는다.
   - `GM_*`는 전역으로 쓰지 않고 `import { GM_getValue } from '$';`로 가져온다.
