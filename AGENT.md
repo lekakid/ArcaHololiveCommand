@@ -159,6 +159,12 @@ export default {
 - 아카커맨드가 나중에 더한 호스트 기능은 옛 아카커맨드에 없을 수 있다. 없는 기능은 클라이언트가 보내지 않으므로(`call`은 거절, `fire`는 버림), 꼭 필요하면 `client.supports(이름)`로 미리 보고 다르게 동작한다.
 - Tampermonkey 메뉴는 직접 달지 않고 `setupClientMenu(client, { register: GM_registerMenuCommand, unregister: GM_unregisterMenuCommand, signal })`를 쓴다.
 - 아카커맨드가 없거나 규약 버전이 맞지 않을 때의 화면 안내는 `setupClientNotice(client, { never, signal })`로 띄운다(`never`: 다시 보지 않기 값을 이 스크립트의 GM 저장소에). [설치하기]는 기본 주소(`ARCA_COMMAND_INSTALL_URL`, 아카커맨드 최신 Release)를 연다.
+- 다른 스크립트와 기능을 주고받을 때는 라이브러리(`arca-command-client` 0.2.0부터)를 쓴다. 이벤트를 직접 주고받지 않는다. 메시지는 늘 아카커맨드를 거치고, 뜨는 순서·사라짐·버전 비교·안내는 아카커맨드와 `arca-command-client`가 맡는다.
+  - 제공은 `client.provide({ name: 'hololive-command/<서비스>', version, methods }, signal)`로 한다. 이름 앞부분은 이 스크립트의 id여야 한다. 받은 인자와 `this.from`은 믿지 말고 모양을 확인해 쓴다.
+  - 쓰는 쪽은 `client.use(name)`로 받는다. 꼭 필요한 라이브러리는 `createClient`의 `info.requires`에 적는다. 그러면 없거나 버전이 맞지 않을 때 아카커맨드가 알린다.
+  - 인자와 결과는 JSON으로 옮길 수 있는 값만 쓴다. 버전은 caret 규칙으로 맞춘다.
+  - 라이브러리를 모르는 옛 아카커맨드에서는 `client.supports('provide')`가 거짓이다.
+  - 자세한 규격은 `arca-command-client`의 README에 있다.
 
 ## 명령어 동작 방식
 
