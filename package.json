@@ -1,7 +1,7 @@
 {
-  "name": "hololive-command",
+  "name": "arca-hololive-command",
   "version": "0.1.0",
-  "description": "아카라이브 홀로라이브 명령어 (홀로라이브 커맨드, 아카커맨드 필요)",
+  "description": "아카라이브 커맨드에서 홀로라이브 관련 명령어 구현 스크립트",
   "author": "LeKAKiD",
   "license": "MIT",
   "private": true,
