@@ -1,4 +1,4 @@
-const REPO = 'https://github.com/LeKAKiD/HololiveCommand';
+const REPO = 'https://github.com/lekakid/ArcaHololiveCommand';
 /** 가장 최근 Release의 파일 주소 (.github/workflows/release.yml이 올린다) */
 const RELEASE = `${REPO}/releases/latest/download`;
 

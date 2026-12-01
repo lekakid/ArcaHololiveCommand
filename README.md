@@ -17,7 +17,7 @@
 명령어 엔진 **아카커맨드**가 있어야 동작한다. 유저스크립트 관리자(Tampermonkey 등)에서 아래 두 주소를 차례로 연다. 업데이트는 관리자가 알아서 받는다.
 
 1. 아카커맨드: <https://github.com/ArcaCommand/arca-command-core/releases/latest/download/ArcaCommand.user.js>
-2. 홀로라이브 커맨드: <https://github.com/LeKAKiD/HololiveCommand/releases/latest/download/HololiveCommand.user.js>
+2. 홀로라이브 커맨드: <https://github.com/lekakid/ArcaHololiveCommand/releases/latest/download/HololiveCommand.user.js>
 
 아카커맨드가 없으면 페이지 아래에 설치 안내가 뜬다. 기능마다 켜고 끄는 설정은 Tampermonkey 메뉴의 `설정`이나 `/settings`로 연다.
 

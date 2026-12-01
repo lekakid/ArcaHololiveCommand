@@ -1,6 +1,6 @@
 # AGENT.md
 
-이 저장소(`LeKAKiD/HololiveCommand`)에는 아카라이브(`https://arca.live/b/*`)의 홀로라이브 명령어 유저스크립트 **홀로라이브 커맨드**(옛 홀로어시스트·홀생도우미)와 그 서버(Apps Script, `gas/`)가 있다.
+이 저장소(`lekakid/ArcaHololiveCommand`)에는 아카라이브(`https://arca.live/b/*`)의 홀로라이브 명령어 유저스크립트 **홀로라이브 커맨드**(옛 홀로어시스트·홀생도우미)와 그 서버(Apps Script, `gas/`)가 있다.
 명령어 엔진 **아카커맨드**는 다른 저장소(`ArcaCommand/arca-command-core`)에 있고, 이 스크립트와는 npm 패키지 `arca-command-client`의 메시지로만 이어진다.
 이 파일은 이 프로젝트에서 작업하는 에이전트(Claude 등)와 사람이 따라야 할 **구현 규칙**을 모은다.
 
@@ -316,7 +316,7 @@ export default {
 ## 배포
 
 - GitHub Actions(`.github/workflows/release.yml`)가 `main`에 올라올 때마다 `package.json`의 버전을 보고, 그 버전의 Release(태그 `v<버전>`)가 없으면 빌드해 Release를 만든다. 올리는 파일은 `HololiveCommand.user.js`·`HololiveCommand.meta.js`·`LICENSE`다. 이미 있으면 아무것도 하지 않는다.
-- 사용자는 `https://github.com/LeKAKiD/HololiveCommand/releases/latest/download/<파일>`로 설치·업데이트한다. 그래서 새 Release가 곧 최신판이 된다. Release를 손으로 만들거나 지우지 않는다.
+- 사용자는 `https://github.com/lekakid/ArcaHololiveCommand/releases/latest/download/<파일>`로 설치·업데이트한다. 그래서 새 Release가 곧 최신판이 된다. Release를 손으로 만들거나 지우지 않는다.
 - 배포 시점은 사용자가 정한다("작업 방식"의 버전 규칙).
 
 ## 브라우저 시험 (`tools/browser/`)
