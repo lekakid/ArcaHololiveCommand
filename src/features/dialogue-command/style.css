@@ -1,0 +1,596 @@
+/* 대화문 편집기. Shadow DOM 안에 들어가므로 사이트 CSS와 섞이지 않는다 */
+/* 색 변수·all: initial·color-scheme은 arca-command-client의 THEME_CSS가 앞에 붙는다 */
+.backdrop {
+  position: fixed;
+  z-index: 2147483000;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+  background: var(--aha-dim);
+}
+
+.backdrop[hidden] {
+  display: none;
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--aha-border);
+  border-radius: 10px;
+  background: var(--aha-bg);
+  color: var(--aha-fg);
+  box-shadow: var(--aha-shadow);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--aha-border);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.close {
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--aha-sub);
+}
+
+.close:hover {
+  background: var(--aha-hover);
+}
+
+.step {
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--aha-sub);
+}
+
+/* ── 단계별로 보일 것 ── */
+
+.dialog[data-stage='members'] .rows,
+.dialog[data-stage='members'] .back,
+.dialog[data-stage='members'] .add-row,
+.dialog[data-stage='lines'] .members,
+.dialog:not([data-stage='choose']) .choices,
+.dialog[data-stage='choose'] .members,
+.dialog[data-stage='choose'] .rows,
+.dialog[data-stage='choose'] .foot button,
+.dialog[data-stage='upload'] .members,
+.dialog[data-stage='upload'] .rows,
+.dialog[data-stage='upload'] .add-row,
+.dialog:not([data-stage='upload']) .uploads,
+.foot .skip[hidden] {
+  display: none;
+}
+
+/* ── 3단계: 사진 올리기 ── */
+
+.uploads {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.uploads:focus {
+  outline: none;
+}
+
+.upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--aha-border);
+  border-radius: 8px;
+  background: var(--aha-field);
+}
+
+.upload .glyph {
+  flex: none;
+  font-size: 22px;
+  min-height: 0;
+}
+
+.upload .label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.upload .status {
+  flex: none;
+  font-size: 12px;
+  color: var(--aha-sub);
+}
+
+.upload[data-state='done'] .status {
+  color: var(--aha-active);
+}
+
+.upload[data-state='fail'] {
+  border-color: var(--aha-warn);
+}
+
+.upload[data-state='fail'] .status {
+  color: var(--aha-warn);
+}
+
+.dialog[data-stage='upload'] .back {
+  margin-left: auto;
+}
+
+/* ── 0단계: 본문에 대화문이 있을 때 새로 만들지 고칠지 고르기 ── */
+
+.choices {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--aha-border);
+  border-radius: 8px;
+  background: var(--aha-field);
+  text-align: left;
+}
+
+.choice:hover,
+.choice:focus-visible {
+  border-color: var(--aha-active);
+  background: var(--aha-hover);
+  outline: none;
+}
+
+.choice .label {
+  font-weight: 600;
+}
+
+.choice .detail {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--aha-sub);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── 멤버 목록 (1단계: 고르기, 2단계: 순환 순서 표시) ── */
+
+.members {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+}
+
+/* 높이를 정해 두고 넘치면 안에서 스크롤한다. 피커가 이 칸 아래에 고정되어 칩이 늘어도 가리지 않게 하기 위해서다 */
+.dialog[data-stage='members'] .members {
+  box-sizing: border-box;
+  height: 132px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+
+.chips {
+  display: contents;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--aha-border);
+  border-radius: 999px;
+  background: var(--aha-field);
+  font-size: 13px;
+}
+
+.chip .twemoji svg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+
+.chip .x {
+  margin-left: 2px;
+  font-size: 11px;
+  color: var(--aha-sub);
+}
+
+button.chip:hover,
+button.chip:focus-visible {
+  border-color: var(--aha-warn);
+  outline: none;
+}
+
+.add-member {
+  padding: 3px 10px;
+  border: 1px dashed var(--aha-border);
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  color: var(--aha-sub);
+}
+
+.add-member:hover,
+.add-member:focus-visible {
+  border-color: var(--aha-active);
+  color: var(--aha-active);
+  outline: none;
+}
+
+.foot button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── 줄 ── */
+
+.rows {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.who {
+  flex: none;
+  box-sizing: border-box; /* 버튼과 표기 이름 칸(span)의 크기를 같게 */
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+}
+
+/* 멤버 칸: 이모지(누르면 멤버 고르기) + 이름(누르면 이 줄의 표기 이름 고치기) */
+.who button {
+  max-width: 100%;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+}
+
+.who button:hover,
+.who button:focus-visible {
+  border-color: var(--aha-border);
+  background: var(--aha-hover);
+  outline: none;
+}
+
+.who button.name {
+  cursor: text;
+}
+
+.glyph {
+  font-size: 26px;
+  line-height: 1;
+  min-height: 26px;
+}
+
+.glyph .twemoji svg {
+  width: 1em;
+  height: 1em;
+}
+
+/* 프로필 사진 (photo.js): 글자 크기(1em)를 따르는 동그란 그림 */
+.photo {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.photo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.who .name {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--aha-sub);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+.say {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 34px;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--aha-bubble);
+  color: var(--aha-bubble-fg);
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+
+.say:focus {
+  border-color: var(--aha-active);
+  outline: none;
+}
+
+.say::placeholder {
+  color: var(--aha-sub);
+}
+
+.del {
+  flex: none;
+  margin-top: 8px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--aha-sub);
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.row:hover .del,
+.row:focus-within .del {
+  opacity: 1;
+}
+
+.del:hover {
+  background: var(--aha-hover);
+}
+
+/* 이 줄에만 쓴 표기 이름 */
+.who .name.custom {
+  color: var(--aha-fg);
+  font-style: italic;
+}
+
+.who [hidden] {
+  display: none;
+}
+
+.who.editing {
+  border-color: var(--aha-active);
+}
+
+/* ── 줄의 멤버 고르기 목록 ── */
+
+/* 대화상자 밖(backdrop 바로 아래)에 띄우므로 글꼴·색을 따로 정한다 (:host가 all: initial) */
+.menu {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 200px;
+  max-width: 280px;
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px;
+  border: 1px solid var(--aha-border);
+  border-radius: 10px;
+  background: var(--aha-bg);
+  color: var(--aha-fg);
+  box-shadow: var(--aha-shadow);
+  font: 13px/1.4 system-ui, sans-serif;
+  scrollbar-width: thin;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu-title {
+  padding: 2px 8px 6px;
+  font-size: 11px;
+  color: var(--aha-sub);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.menu-item .glyph {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 22px;
+  min-height: 0;
+  font-size: 18px;
+}
+
+.menu-item .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.menu-item .check {
+  flex: none;
+  width: 14px;
+  color: var(--aha-active);
+  font-weight: 700;
+  text-align: center;
+}
+
+.menu-item .key {
+  flex: none;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 1px solid var(--aha-border);
+  border-radius: 4px;
+  color: var(--aha-sub);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.menu-item .key:empty {
+  visibility: hidden;
+}
+
+.menu-item[aria-selected='true'] .label {
+  color: var(--aha-active);
+  font-weight: 600;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--aha-hover);
+  outline: none;
+}
+
+.name-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--aha-fg);
+  font: inherit;
+  font-size: 11px;
+  line-height: inherit;
+  text-align: center;
+}
+
+/* ── 꼬리 ── */
+
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--aha-border);
+}
+
+/* 대사 쓰기는 안내할 키가 많아 안내문을 버튼 위 한 줄로 따로 둔다 */
+.dialog[data-stage='lines'] .hint,
+.dialog[data-stage='upload'] .hint {
+  flex: 1 0 100%;
+}
+
+.dialog[data-stage='lines'] .back {
+  margin-left: auto;
+}
+
+.hint {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--aha-sub);
+}
+
+.hint .hk {
+  white-space: nowrap;
+}
+
+.hint kbd {
+  display: inline-block;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 1px solid var(--aha-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--aha-field);
+  color: var(--aha-fg);
+  font: 11px/16px system-ui, sans-serif;
+  text-align: center;
+}
+
+.hint.warn {
+  color: var(--aha-warn);
+}
+
+.foot button {
+  padding: 5px 12px;
+  border: 1px solid var(--aha-border);
+  border-radius: 6px;
+  background: var(--aha-bg);
+}
+
+.foot button:hover {
+  background: var(--aha-hover);
+}
+
+.foot button.primary {
+  border-color: var(--aha-active);
+  background: var(--aha-active);
+  color: #fff;
+}

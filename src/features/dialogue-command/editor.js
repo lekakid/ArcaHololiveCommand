@@ -1,0 +1,1053 @@
+import css from './style.css?inline';
+import { THEME_CSS } from 'arca-command-client';
+import { client } from '../../client.js';
+import { stopKeyLeaks } from '../../platform/dom.js';
+import { createKeyRouter } from '../../platform/ime-keys.js';
+import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../members/api.js';
+
+/**
+ * 대화문 편집기. 화면 중앙의 대화상자로, Shadow DOM 안에 그린다. 두 단계로 나뉜다.
+ *
+ * 0단계(고르기, 본문에 대화문이 이미 있을 때만): 새로 만들지, 있는 대화문 중 하나를 고칠지 고른다 (choose()).
+ *   ↑↓·Tab으로 옮기고 Enter로 고른다. 숫자 키 1~9는 그 번째를 바로 고른다.
+ * 1단계(멤버 고르기): 대화에 나올 멤버를 격자 피커(ui/picker)에서 차례로 고른다.
+ *   피커는 고를 때마다 닫히지 않고 검색어만 비운다. 위치는 열 때 정한 자리에 두고, 칩이 늘어도 따라 움직이지 않는다.
+ *   Esc로 피커를 닫고 Enter(`다음`)로 2단계로 간다.
+ *   고른 순서가 2단계에서 순환하는 순서다. 칩의 ✕로 뺀다.
+ * 2단계(대사 쓰기): 줄마다 [말하는 멤버 | 대사]. 고른 멤버 목록(칩)은 보이지 않는다 (멤버 칸의 이모지를 누르면 목록이 뜬다).
+ * - Shift+← / →: 그 줄의 멤버를 고른 멤버 목록에서 이전 / 다음으로 바꾼다 (끝에서 반대쪽 끝으로).
+ *   ←→만 누르면 평소처럼 대사 칸의 커서가 움직인다
+ * - Tab / Shift+Tab: 다음 / 이전 줄의 대사 칸으로 (처음·마지막 줄에서는 그대로)
+ * - F3: 그 줄의 멤버 고르기 목록을 연다 (멤버 칸의 이모지를 누른 것과 같다)
+ * - Enter: 아래에 새 줄. 말하는 멤버는 윗줄 멤버의 다음 차례다 (두 사람이면 번갈아)
+ * - Shift+Enter: 대사 안에서 줄바꿈
+ * - ↑↓: 대사의 첫 줄·끝 줄에서 위아래 줄로
+ * - Backspace: 빈 대사에서 누르면 그 줄을 지운다
+ * - Ctrl+Enter: 본문에 넣기
+ * - 멤버 칸의 이모지를 누르면: 멤버 목록에서 이 줄의 멤버를 고른다 (↑↓·Enter·숫자, Esc로 닫기)
+ * - 멤버 칸의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
+ *   Enter로 정하고 Esc로 그만둔다. 비우고 Enter면 멤버 이름으로 돌아간다. 그 줄의 멤버를 바꾸면 표기 이름도 풀린다.
+ * 3단계(사진 올리기, 프로필 사진을 쓰고 올릴 사진이 있을 때만): 넣기를 누르면 같은 글에 아직 없는 멤버 사진을 멤버마다 한 장씩 올리며
+ *   멤버마다 받는 중·올리는 중·완료·실패를 보인다. 다 올리면 사진을 넣은 대화문을 본문에 넣고 닫는다.
+ *   실패하면 Enter·Ctrl+Enter(`다시 시도`)로 실패한 것만 다시 올리고, `이모지로 넣기`로 실패한 멤버는 이모지로 넣는다.
+ *   Esc·`대사 고치기`는 올리기를 멈추고 2단계로 돌아간다. 이미 올린 사진은 편집기를 닫을 때까지 기억해 다시 넣을 때 쓴다.
+ * 1·2단계는 Esc로 닫는다 (고친 것이 있으면 한 번 더 눌러야 닫힌다).
+ *
+ * @typedef {import('./dialogue.js').Line} Line
+ * @typedef {{ id: string, emoji: string, name: string }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름
+ * @typedef {HTMLDivElement & { speaker?: Speaker, label?: string }} RowEl  label은 그 줄에만 보일 표기 이름 (없으면 '')
+ */
+export class DialogueEditor {
+  /**
+   * @param {object} opts
+   * @param {() => import('../members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버
+   * @param {() => import('../members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
+   * @param {(id: string) => string} opts.photoOf 멤버 아이디 → 프로필 사진 주소 (쓰지 않거나 없으면 ''). 있으면 이모지 대신 그린다
+   * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 그림 주소). 이 멤버들은 올리지 않는다
+   * @param {boolean} opts.photos 프로필 사진을 쓰는지 (단계 수 표시)
+   * @param {(lines: Line[]) => void} opts.onApply 넣을 줄 (사진을 쓰는 줄은 photo에 그림 주소)
+   * @param {() => void} opts.onCancel
+   */
+  constructor({ getIndex, getMembers, photoOf, existingPhotos, photos, onApply, onCancel }) {
+    this.getIndex = getIndex;
+    this.getMembers = getMembers;
+    this.photoOf = photoOf;
+    this.existingPhotos = existingPhotos;
+    this.photos = photos;
+    /** 이번에 열어 둔 동안 올린 사진 (멤버 아이디 → 그림 주소) @type {Map<string, string>} */
+    this.uploaded = new Map();
+    /** 3단계에서 넣을 줄 @type {Line[]} */
+    this.pendingLines = [];
+    /** 3단계 올리기를 멈출 때 @type {AbortController | null} */
+    this.uploadCtrl = null;
+    this.onApply = onApply;
+    this.onCancel = onCancel;
+    this.isOpen = false;
+    /** @type {'choose' | 'members' | 'lines'} */
+    this.stage = 'members';
+    /** 대화에 나올 멤버 (고른 순서 = 순환 순서) @type {Speaker[]} */
+    this.members = [];
+    /** 본문의 대화문을 고치는 중인지 */
+    this.editing = false;
+    /** 처음 연 내용 (고쳤는지 볼 때) */
+    this.initial = '';
+    /** Esc를 한 번 눌러 버릴지 묻는 중인지 */
+    this.confirmDiscard = false;
+    /** 0단계에서 고르면 부를 함수 (index: 고른 대화문, 새로 만들면 -1) @type {((index: number) => void) | null} */
+    this.onChoose = null;
+
+    this.host = document.createElement('div');
+    this.host.setAttribute(client.hostAttribute, 'dialogue-editor');
+    const root = this.host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${THEME_CSS}${css}</style>
+      <div class="backdrop" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="aha-dialogue-title">
+          <header class="head">
+            <h2 id="aha-dialogue-title" class="title"></h2>
+            <span class="step"></span>
+            <button type="button" class="close" aria-label="닫기">✕</button>
+          </header>
+          <div class="choices"></div>
+          <section class="members">
+            <div class="chips"></div>
+            <button type="button" class="add-member">+ 멤버 추가</button>
+          </section>
+          <div class="rows"></div>
+          <div class="uploads" role="list" aria-label="올릴 프로필 사진" tabindex="-1"></div>
+          <footer class="foot">
+            <span class="hint" role="status"></span>
+            <button type="button" class="back">멤버 고치기</button>
+            <button type="button" class="add-row">줄 추가</button>
+            <button type="button" class="skip" hidden>이모지로 넣기</button>
+            <button type="button" class="next primary"></button>
+          </footer>
+        </div>
+        <div class="menu" role="listbox" aria-label="이 줄의 멤버" hidden></div>
+      </div>`;
+    this.root = root;
+    this.backdrop = root.querySelector('.backdrop');
+    this.dialog = root.querySelector('.dialog');
+    this.title = root.querySelector('.title');
+    this.step = root.querySelector('.step');
+    this.chips = root.querySelector('.chips');
+    this.choices = root.querySelector('.choices');
+    this.membersBox = root.querySelector('.members');
+    this.menu = /** @type {HTMLElement} */ (root.querySelector('.menu'));
+    /** 멤버 목록(menu)을 연 줄 @type {RowEl | null} */
+    this.menuRow = null;
+    this.addMemberButton = /** @type {HTMLButtonElement} */ (root.querySelector('.add-member'));
+    this.rows = root.querySelector('.rows');
+    this.hint = root.querySelector('.hint');
+    this.nextButton = /** @type {HTMLButtonElement} */ (root.querySelector('.next'));
+    this.backButton = /** @type {HTMLButtonElement} */ (root.querySelector('.back'));
+    this.skipButton = /** @type {HTMLButtonElement} */ (root.querySelector('.skip'));
+    this.uploads = /** @type {HTMLElement} */ (root.querySelector('.uploads'));
+
+    root.querySelector('.close').addEventListener('click', () => this.cancel());
+    this.addMemberButton.addEventListener('click', () => this.openPicker());
+    this.backButton.addEventListener('click', () => (this.stage === 'upload' ? this.backToLines() : this.showMembers()));
+    root.querySelector('.add-row').addEventListener('click', () => this.addRowAfter(this.lastRow(), true));
+    this.skipButton.addEventListener('click', () => this.stage === 'upload' && !this.uploadCtrl && this.finishApply());
+    this.nextButton.addEventListener('click', () => {
+      if (this.stage === 'members') this.showLines();
+      else if (this.stage === 'lines') this.apply();
+      else if (this.stage === 'upload') this.runUploads();
+    });
+    // 바깥(어두운 배경)을 누르면 Esc처럼 닫는다 (고친 것이 있으면 한 번 더)
+    this.backdrop.addEventListener('mousedown', (e) => {
+      if (e.target !== this.backdrop) return;
+      if (this.stage === 'choose') this.cancel();
+      else this.escape();
+    });
+    this.menu.addEventListener('click', (e) => {
+      const item = /** @type {HTMLElement} */ (e.target).closest('.menu-item');
+      if (item) this.pickMenu(Number(item.dataset.index));
+    });
+    // 목록 밖을 누르면 닫는다 (같은 줄의 이모지를 누른 것은 click에서 닫는다)
+    root.addEventListener('mousedown', (e) => {
+      if (!this.menuRow) return;
+      const t = e.composedPath()[0];
+      if (t instanceof Element && (t.closest('.menu') || t.closest('button.pick') === this.menuRow.querySelector('button.pick'))) return;
+      this.closeMenu(false);
+    });
+    this.choices.addEventListener('click', (e) => {
+      const choice = /** @type {HTMLElement} */ (e.target).closest('.choice');
+      if (choice) this.pickChoice(Number(choice.dataset.index));
+    });
+    // 피커가 열린 채 칩을 누르면 포커스를 검색창에 그대로 둔다 (누른 칩은 다시 그려져 사라지므로 포커스가 갈 곳을 잃는다)
+    this.chips.addEventListener('mousedown', (e) => {
+      if (this.picker.mode === 'full' && /** @type {HTMLElement} */ (e.target).closest('.chip')) e.preventDefault();
+    });
+    this.chips.addEventListener('click', (e) => {
+      const chip = /** @type {HTMLElement} */ (e.target).closest('.chip');
+      if (!chip || this.stage !== 'members') return;
+      this.members.splice(Number(chip.dataset.index), 1);
+      // 칩 칸·피커의 스크롤은 그대로 둔다
+      const scrollTop = this.membersBox.scrollTop;
+      this.renderMembers();
+      this.membersBox.scrollTop = scrollTop;
+      if (this.picker.mode === 'full') this.refreshCandidates();
+    });
+    this.rows.addEventListener('click', (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      const row = /** @type {RowEl | null} */ (target.closest('.row'));
+      if (!row) return;
+      // 멤버 칸의 이모지는 멤버 고르기, 이름은 이 줄의 표기 이름 고치기
+      if (target.closest('button.pick')) {
+        if (this.menuRow === row) this.closeMenu(true);
+        else this.openMenu(row);
+      } else if (target.closest('button.name')) this.startRename(row);
+      else if (target.closest('.del')) this.removeRow(row);
+    });
+    this.rows.addEventListener('input', (e) => {
+      const ta = e.target;
+      if (ta instanceof HTMLTextAreaElement) fitHeight(ta);
+      this.cancelDiscard();
+    });
+
+    this.picker = createMemberPicker(
+      {
+        name: 'dialogue-picker',
+        title: '대화에 넣을 멤버 선택',
+        placeholder: '이름·별명·초성·두문자로 검색 · Esc로 고르기 끝',
+        emptyText: '일치하는 멤버가 없습니다',
+        listHint: () => '',
+        photo: (m) => this.photoOf(m.id),
+        // 칩을 눌러 멤버를 빼는 동안에는 피커를 닫지 않는다 (뺀 멤버는 스크롤을 그대로 둔 채 목록에 다시 나온다)
+        keepOpen: (path) => path.some((el) => el instanceof Element && el.classList.contains('chip')),
+      },
+      {
+        // 고를 때마다 닫지 않고 검색어만 비워 이어서 고르게 한다
+        // 고른 멤버는 목록에서 빠진다. 검색어가 없었으면 스크롤을 그대로 두고,
+        // 커서는 고른 멤버의 다음 멤버(마지막이었으면 이전 멤버)에 둔다
+        onPick: (member) => {
+          const searched = !!this.picker.input.value.trim();
+          const scrollTop = this.picker.body.scrollTop;
+          // 검색 결과가 아니라 검색어 없는 목록에서의 자리를 본다 (고른 뒤에는 그 목록으로 돌아간다)
+          const at = groupItems(this.available())
+            .flatMap((g) => g.results)
+            .findIndex((r) => r.item === member);
+          this.addMember({ id: member.id, emoji: member.emoji, name: member.ko || member.en });
+          this.picker.input.value = '';
+          this.showCandidates('');
+          if (!searched) this.picker.body.scrollTop = scrollTop;
+          // 고른 멤버가 빠져 다음 멤버가 그 자리로 당겨진다
+          if (at >= 0) this.picker.setActive(Math.min(at, this.picker.results.length - 1));
+        },
+        onClose: (reason) => {
+          if (!this.isOpen || this.stage !== 'members') return;
+          // 바깥을 눌렀으면 누른 곳(칩·버튼)에 맡긴다
+          if (reason === 'escape') (this.members.length ? this.nextButton : this.addMemberButton).focus();
+        },
+        onQuery: (q) => this.showCandidates(q),
+      },
+    );
+
+    // 대사 칸에서 한글을 치다 바로 Enter·Tab을 누르면 조합 중인 키로 들어오므로 조합이 끝난 뒤 처리한다
+    /** @type {HTMLTextAreaElement | null} */
+    this.keyTarget = null;
+    this.keys = createKeyRouter({
+      handle: (key, shift) => this.handleTextKey(key, shift),
+      willHandle: (key) => key === 'Enter' || key === 'Tab' || key === 'Escape',
+    });
+    this.releaseKeys = stopKeyLeaks(this.host, (e) => this.onKeyDown(e));
+    root.addEventListener('compositionend', () => this.keys.onCompositionEnd());
+  }
+
+  /**
+   * @param {Line[]} lines 처음 내용. 비었으면 새 대화문(멤버 고르기부터), 있으면 대사 쓰기부터
+   * @param {{ editing: boolean, focusIndex?: number }} mode editing: 본문의 대화문을 고치는 중, focusIndex: 처음 포커스를 둘 줄 (없으면 마지막 줄)
+   */
+  open(lines, { editing, focusIndex = -1 }) {
+    if (!this.host.isConnected) document.body.append(this.host);
+    this.host.dataset.theme = client.isDark() ? 'dark' : 'light';
+    this.isOpen = true;
+    this.editing = editing;
+    this.uploaded = new Map();
+    this.confirmDiscard = false;
+    this.title.textContent = editing ? '대화문 고치기' : '대화문 만들기';
+    this.rows.replaceChildren();
+    // 고칠 때는 대화문에 나온 멤버를 나온 순서대로 목록으로 삼는다
+    this.members = [];
+    // 멤버 이름은 시트 이름으로 하고, 줄에 적힌 이름이 그와 다르면 그 줄의 표기 이름으로 본다 (아이디가 없으면 적힌 이름이 멤버 이름)
+    const speakerOf = (l) => ({ id: l.id, emoji: l.emoji, name: this.defaultName(l) || l.name });
+    for (const l of lines) this.addMember(speakerOf(l), false);
+    let last = null;
+    for (const l of lines) {
+      const speaker = this.members.find((m) => sameSpeaker(m, speakerOf(l))) ?? speakerOf(l);
+      last = this.addRowAfter(last, false, speaker, l.text, l.name === speaker.name ? '' : l.name);
+    }
+    this.backdrop.hidden = false;
+    if (lines.length) {
+      this.showLines(false);
+      focusText(/** @type {RowEl} */ (this.allRows()[focusIndex] ?? last), true);
+    } else {
+      this.showMembers();
+    }
+    this.initial = this.snapshot();
+  }
+
+  /**
+   * 0단계: 본문에 대화문이 이미 있을 때, 새로 만들지 있는 대화문을 고칠지 묻는다.
+   * 고르면 onChoose(index)를 부른다 (새로 만들기는 -1). 고친다면 부른 쪽이 open()으로 그 대화문을 연다.
+   * @param {{ label: string, detail: string }[]} dialogues 본문의 대화문 (본문 순서)
+   * @param {(index: number) => void} onChoose
+   */
+  choose(dialogues, onChoose) {
+    if (!this.host.isConnected) document.body.append(this.host);
+    this.host.dataset.theme = client.isDark() ? 'dark' : 'light';
+    this.isOpen = true;
+    this.stage = 'choose';
+    this.dialog.dataset.stage = 'choose';
+    this.onChoose = onChoose;
+    this.confirmDiscard = false;
+    this.title.textContent = '대화문';
+    this.step.textContent = '';
+    this.rows.replaceChildren();
+    this.members = [];
+    this.chips.replaceChildren();
+    const items = [{ label: '새 대화문 만들기', detail: '이 자리에 새 대화문을 넣는다' }, ...dialogues];
+    this.choices.replaceChildren(
+      ...items.map((item, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'choice';
+        button.dataset.index = String(i - 1);
+        const label = Object.assign(document.createElement('span'), { className: 'label', textContent: `${i + 1}. ${item.label}` });
+        const detail = Object.assign(document.createElement('span'), { className: 'detail', textContent: item.detail });
+        button.append(label, detail);
+        return button;
+      }),
+    );
+    this.backdrop.hidden = false;
+    this.showHint(['본문에 대화문이 있습니다', ['↑↓', '옮기기'], ['Enter', '고르기'], ['1~9', '바로 고르기'], ['Esc', '닫기']]);
+    /** @type {HTMLElement} */ (this.choices.firstElementChild).focus();
+    this.initial = this.snapshot();
+  }
+
+  /** 0단계에서 고른다 @param {number} index 고른 대화문 (새로 만들기는 -1) */
+  pickChoice(index) {
+    const done = this.onChoose;
+    this.onChoose = null;
+    this.choices.replaceChildren();
+    this.isOpen = false;
+    done?.(index);
+  }
+
+  /** 0단계의 키 @param {KeyboardEvent} e */
+  handleChooseKey(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.choices.children));
+    const i = items.indexOf(/** @type {HTMLElement} */ (this.root.activeElement));
+    const move = (step) => items[(Math.max(i, 0) + step + items.length) % items.length].focus();
+    if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) move(1);
+    else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) move(-1);
+    else if (e.key === 'Enter' || e.key === ' ') this.pickChoice(Number(items[Math.max(i, 0)].dataset.index));
+    else if (/^[1-9]$/.test(e.key) && items[Number(e.key) - 1]) this.pickChoice(Number(e.key) - 2);
+    else if (e.key === 'Escape') this.cancel();
+    else return;
+    e.preventDefault();
+  }
+
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.uploadCtrl?.abort();
+    this.uploadCtrl = null;
+    this.uploads.replaceChildren();
+    this.picker.close();
+    this.backdrop.hidden = true;
+    this.rows.replaceChildren();
+    this.choices.replaceChildren();
+    this.onChoose = null;
+    this.menuRow = null;
+    this.menu.hidden = true;
+    this.menu.replaceChildren();
+    this.members = [];
+  }
+
+  destroy() {
+    this.close();
+    this.picker.destroy();
+    this.releaseKeys();
+    this.host.remove();
+  }
+
+  cancel() {
+    this.close();
+    this.onCancel();
+  }
+
+  /* ── 1단계: 멤버 고르기 ── */
+
+  showMembers() {
+    this.stage = 'members';
+    this.dialog.dataset.stage = 'members';
+    this.step.textContent = `1/${this.stepCount()} 멤버 고르기`;
+    this.nextButton.textContent = '다음';
+    this.renderMembers();
+    this.openPicker();
+  }
+
+  /** @param {Speaker} speaker @param {boolean} [render] */
+  addMember(speaker, render = true) {
+    if (this.members.some((m) => sameSpeaker(m, speaker))) return;
+    this.members.push(speaker);
+    if (!render) return;
+    this.renderMembers();
+    // 멤버 칸은 높이가 정해져 있어(피커가 그 아래에 고정) 칩이 넘치면 안에서 스크롤된다. 새로 고른 칩과 `+ 멤버 추가`가 보이게 끝으로 내린다
+    if (this.stage === 'members') this.membersBox.scrollTop = this.membersBox.scrollHeight;
+  }
+
+  renderMembers() {
+    const removable = this.stage === 'members';
+    this.chips.replaceChildren(
+      ...this.members.map((m, i) => {
+        const chip = document.createElement(removable ? 'button' : 'span');
+        chip.className = 'chip';
+        chip.dataset.index = String(i);
+        if (removable) {
+          /** @type {HTMLButtonElement} */ (chip).type = 'button';
+          chip.title = `${m.name} 빼기`;
+        }
+        const name = document.createElement('span');
+        name.textContent = m.name;
+        chip.append(this.glyphOf(m), name);
+        if (removable) chip.append(Object.assign(document.createElement('span'), { className: 'x', textContent: '✕' }));
+        return chip;
+      }),
+    );
+    this.nextButton.disabled = this.stage === 'members' && !this.members.length;
+    this.resetHint();
+  }
+
+  /** 시트에 있는 멤버 이름 (아이디가 없거나 목록에 없으면 '') @param {Speaker} m */
+  defaultName(m) {
+    if (!m?.id) return '';
+    const member = this.getIndex().find((x) => x.item.id === m.id)?.item ?? this.getMembers().find((x) => x.id === m.id);
+    return member ? member.ko || member.en : '';
+  }
+
+  openPicker() {
+    this.picker.close();
+    // 멤버 칸 아래에 띄운다. 고를 때마다 칩이 늘어 `+ 멤버 추가` 버튼이 밀려나도 피커는 그 자리에 둔다
+    this.picker.open('full', this.membersBox.getBoundingClientRect(), '');
+    this.showCandidates('');
+  }
+
+  /** 피커에 보일 멤버: 이미 고른 멤버는 뺀다 */
+  available() {
+    return this.getIndex().filter(
+      ({ item }) => !this.members.some((m) => sameSpeaker(m, { id: item.id, emoji: item.emoji, name: item.ko || item.en })),
+    );
+  }
+
+  showCandidates(q) {
+    const index = this.available();
+    if (q.trim()) this.picker.setResults(search(index, q));
+    else this.picker.setGroups(groupItems(index));
+  }
+
+  /** 피커 후보를 다시 그리되 스크롤과 강조된 멤버는 그대로 둔다 (칩을 빼서 후보가 늘었을 때) */
+  refreshCandidates() {
+    const scrollTop = this.picker.body.scrollTop;
+    const current = this.picker.active >= 0 ? this.picker.results[this.picker.active]?.item : null;
+    this.showCandidates(this.picker.input.value);
+    this.picker.body.scrollTop = scrollTop;
+    const at = current ? this.picker.results.findIndex((r) => r.item === current) : -1;
+    if (at >= 0) this.picker.setActive(at, false);
+  }
+
+  /** 멤버 목록이 새로 들어오면 열려 있는 피커를 다시 맞춘다 */
+  refresh() {
+    if (this.picker.mode === 'full') this.showCandidates(this.picker.input.value);
+  }
+
+  /* ── 2단계: 대사 쓰기 ── */
+
+  /** @param {boolean} [focus] 처음 줄(없으면 만든다)로 포커스를 옮길지 */
+  showLines(focus = true) {
+    if (!this.members.length) return;
+    this.picker.close();
+    this.stage = 'lines';
+    this.dialog.dataset.stage = 'lines';
+    this.step.textContent = `2/${this.stepCount()} 대사 쓰기`;
+    this.nextButton.textContent = this.editing ? '바꾸기' : '넣기';
+    this.nextButton.disabled = false;
+    this.backButton.textContent = '멤버 고치기';
+    this.skipButton.hidden = true;
+    this.renderMembers();
+    if (!focus) return;
+    const rows = this.allRows();
+    if (!rows.length) this.addRowAfter(null, true, this.members[0]);
+    else focusText(rows[rows.length - 1], true);
+  }
+
+  /**
+   * after 뒤에 줄을 만든다 (after가 null이면 맨 앞)
+   * @param {RowEl | null} after
+   * @param {boolean} focus 만든 줄의 대사 칸으로 옮겨 갈지
+   * @param {Speaker} [speaker] 비우면 윗줄 멤버의 다음 차례
+   * @param {string} [text]
+   * @param {string} [label] 그 줄에만 보일 표기 이름
+   */
+  addRowAfter(after, focus, speaker, text = '', label = '') {
+    const row = /** @type {RowEl} */ (document.createElement('div'));
+    row.className = 'row';
+    row.innerHTML = `
+      <span class="who">
+        <button type="button" class="pick" tabindex="-1" title="이 줄의 멤버 고르기 (F3) · 대사 칸에서 Shift+← / →로도 바꾼다"><span class="glyph"></span></button>
+        <button type="button" class="name" tabindex="-1"></button>
+      </span>
+      <textarea class="say" rows="1" placeholder="대사" aria-label="대사" spellcheck="false"></textarea>
+      <button type="button" class="del" tabindex="-1" aria-label="이 줄 지우기" title="이 줄 지우기">✕</button>`;
+    if (after) after.after(row);
+    else this.rows.prepend(row);
+    this.setSpeaker(row, speaker ?? this.neighbor(after?.speaker ?? null, 1), label);
+    const ta = textOf(row);
+    ta.value = text;
+    fitHeight(ta);
+    if (focus) focusText(row);
+    return row;
+  }
+
+  /** @param {RowEl} row */
+  removeRow(row) {
+    if (this.allRows().length <= 1) {
+      textOf(row).value = '';
+      focusText(row);
+      return;
+    }
+    const prev = /** @type {RowEl | null} */ (row.previousElementSibling ?? row.nextElementSibling);
+    row.remove();
+    if (prev) focusText(prev, true);
+  }
+
+  /** 멤버 그림: 프로필 사진(없으면 이모지) @param {Speaker} speaker */
+  glyphOf(speaker) {
+    return photoGlyph(this.photoOf(speaker.id), speaker.emoji);
+  }
+
+  /** @param {RowEl} row @param {Speaker} speaker @param {string} [label] 그 줄에만 보일 표기 이름 (멤버를 바꾸면 풀린다) */
+  setSpeaker(row, speaker, label = '') {
+    row.speaker = speaker;
+    row.label = label && label !== speaker.name ? label : '';
+    row.querySelector('.glyph').replaceChildren(this.glyphOf(speaker));
+    const name = /** @type {HTMLElement} */ (row.querySelector('button.name'));
+    name.textContent = displayName(row);
+    name.classList.toggle('custom', !!row.label);
+    name.title = row.label ? `${speaker.name} (이 줄만 '${row.label}') · 눌러서 바꾸기 (F2)` : '이 줄의 표기 이름 바꾸기 (F2)';
+  }
+
+  /** 줄의 표기 이름 칸을 연다 @param {RowEl} row */
+  startRename(row) {
+    if (!row.speaker || row.querySelector('.name-input')) return;
+    this.closeMenu(false);
+    const speaker = row.speaker;
+    const who = /** @type {HTMLElement} */ (row.querySelector('.who'));
+    const nameButton = /** @type {HTMLElement} */ (row.querySelector('button.name'));
+    // 버튼 안의 입력칸은 누르거나 칠 수 없으므로 이름 버튼을 잠시 입력칸으로 바꾼다
+    const input = document.createElement('input');
+    input.className = 'name-input';
+    input.value = displayName(row);
+    input.placeholder = speaker.name;
+    input.setAttribute('aria-label', '이 줄의 표기 이름');
+    input.spellcheck = false;
+    // 바깥을 누르는 등 포커스가 빠지면 친 대로 정한다
+    input.addEventListener('blur', () => this.finishRename(row, input, true));
+    who.classList.add('editing');
+    nameButton.hidden = true;
+    nameButton.after(input);
+    input.focus();
+    input.select();
+    this.showHint(['이 줄에만 보일 이름', ['Enter', '정하기'], ['Esc', '그만두기'], `비우면 ${speaker.name}`]);
+  }
+
+  /** 표기 이름 칸을 닫는다 @param {RowEl} row @param {HTMLInputElement} input @param {boolean} save 친 이름으로 정할지 */
+  finishRename(row, input, save) {
+    if (!input.isConnected || input.dataset.done) return;
+    input.dataset.done = '1';
+    if (save && row.speaker) {
+      const before = row.label;
+      this.setSpeaker(row, row.speaker, input.value.trim());
+      if (row.label !== before) this.cancelDiscard();
+    }
+    input.remove();
+    row.querySelector('.who')?.classList.remove('editing');
+    /** @type {HTMLElement} */ (row.querySelector('button.name')).hidden = false;
+    this.resetHint();
+    focusText(row, true);
+  }
+
+  /** 줄의 멤버 고르기 목록을 이모지 아래에 연다 @param {RowEl} row */
+  openMenu(row) {
+    this.closeMenu(false);
+    this.menuRow = row;
+    this.menu.replaceChildren(
+      ...this.members.map((m, i) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'menu-item';
+        item.dataset.index = String(i);
+        item.setAttribute('role', 'option');
+        if (row.speaker && sameSpeaker(m, row.speaker)) item.setAttribute('aria-selected', 'true');
+        const glyph = Object.assign(document.createElement('span'), { className: 'glyph' });
+        glyph.append(this.glyphOf(m));
+        const selected = !!row.speaker && sameSpeaker(m, row.speaker);
+        const name = Object.assign(document.createElement('span'), { className: 'label', textContent: m.name, title: m.name });
+        const check = Object.assign(document.createElement('span'), { className: 'check', textContent: selected ? '✓' : '' });
+        const key = Object.assign(document.createElement('span'), { className: 'key', textContent: i < 9 ? String(i + 1) : '' });
+        item.append(glyph, name, check, key);
+        return item;
+      }),
+    );
+    this.menu.prepend(Object.assign(document.createElement('div'), { className: 'menu-title', textContent: '이 줄의 멤버' }));
+    this.menu.hidden = false;
+    // 이모지 버튼 바로 아래에 둔다 (아래 공간이 없으면 위). 대화상자에 잘리지 않게 대화상자 밖(화면 기준)에 띄운다
+    const anchor = row.querySelector('button.pick').getBoundingClientRect();
+    const margin = 8;
+    const h = this.menu.offsetHeight;
+    let top = anchor.bottom + 2;
+    if (top + h > innerHeight - margin) top = Math.max(margin, anchor.top - h - 2);
+    this.menu.style.left = `${Math.min(anchor.left, innerWidth - this.menu.offsetWidth - margin)}px`;
+    this.menu.style.top = `${top}px`;
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.menu.querySelectorAll('.menu-item')));
+    (items.find((x) => x.hasAttribute('aria-selected')) ?? items[0])?.focus();
+    this.showHint([['↑↓', '옮기기'], ['Enter', '고르기'], ['1~9', '바로 고르기'], ['Esc', '닫기']]);
+  }
+
+  /** 멤버 고르기 목록을 닫는다 @param {boolean} refocus 그 줄의 대사 칸으로 포커스를 돌려줄지 */
+  closeMenu(refocus) {
+    const row = this.menuRow;
+    if (!row) return;
+    this.menuRow = null;
+    this.menu.hidden = true;
+    this.menu.replaceChildren();
+    this.resetHint();
+    if (refocus && row.isConnected) focusText(row, true);
+  }
+
+  /** 목록에서 고른 멤버로 그 줄의 멤버를 바꾼다 @param {number} index */
+  pickMenu(index) {
+    const row = this.menuRow;
+    const m = this.members[index];
+    if (!row || !m) return;
+    if (!row.speaker || !sameSpeaker(row.speaker, m)) {
+      this.setSpeaker(row, m);
+      this.cancelDiscard();
+    }
+    this.closeMenu(true);
+  }
+
+  /** 멤버 고르기 목록의 키 @param {KeyboardEvent} e */
+  handleMenuKey(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.menu.querySelectorAll('.menu-item')));
+    const i = items.indexOf(/** @type {HTMLElement} */ (this.root.activeElement));
+    const move = (step) => items[(Math.max(i, 0) + step + items.length) % items.length]?.focus();
+    if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) move(1);
+    else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) move(-1);
+    else if (e.key === 'Enter' || e.key === ' ') this.pickMenu(Math.max(i, 0));
+    else if (/^[1-9]$/.test(e.key)) this.pickMenu(Number(e.key) - 1);
+    else if (e.key === 'Escape') this.closeMenu(true);
+    else return;
+    e.preventDefault();
+  }
+
+  /** 줄의 멤버를 멤버 목록에서 다음(back이면 이전)으로 바꾼다 @param {RowEl} row @param {boolean} back */
+  cycleSpeaker(row, back) {
+    this.setSpeaker(row, this.neighbor(row.speaker ?? null, back ? -1 : 1));
+    this.cancelDiscard();
+  }
+
+  /**
+   * 멤버 목록에서 speaker의 다음(step 1)·이전(-1) 멤버. 끝에서 반대쪽 끝으로 돈다.
+   * speaker가 없거나 목록에 없으면(멤버 고치기에서 뺐으면) 첫 멤버
+   * @param {Speaker | null} speaker @param {number} step
+   */
+  neighbor(speaker, step) {
+    const n = this.members.length;
+    const i = speaker ? this.members.findIndex((m) => sameSpeaker(m, speaker)) : -1;
+    if (i < 0) return this.members[0];
+    return this.members[(i + step + n) % n];
+  }
+
+  apply() {
+    if (this.stage !== 'lines') return;
+    /** @type {Line[]} */
+    const lines = [];
+    for (const row of this.allRows()) {
+      const text = textOf(row).value.replace(/\s+$/, '');
+      if (text.trim() && row.speaker) lines.push({ ...row.speaker, name: displayName(row), text }); // 대사가 빈 줄은 넣지 않는다
+    }
+    if (!lines.length) {
+      this.showHint('대사를 한 줄 이상 써 주세요', true);
+      return;
+    }
+    this.pendingLines = lines;
+    this.reuse = this.existingPhotos();
+    if (this.photosToUpload().length) this.showUploads();
+    else this.finishApply();
+  }
+
+  /** 단계 수 (프로필 사진을 쓰면 사진 올리기까지 3단계) */
+  stepCount() {
+    return this.photos ? 3 : 2;
+  }
+
+  /** 넣을 줄 가운데 사진을 올려야 하는 멤버 (같은 글에 있거나 이미 올린 멤버는 빼고, 처음 나온 줄 순서로) @returns {Line[]} */
+  photosToUpload() {
+    const seen = new Set();
+    return this.pendingLines.filter((l) => {
+      if (!this.photoOf(l.id) || seen.has(l.id) || this.reuse?.has(l.id) || this.uploaded.has(l.id)) return false;
+      seen.add(l.id);
+      return true;
+    });
+  }
+
+  /** 넣을 줄에 사진 주소를 붙여 본문에 넣고 닫는다. 사진이 없거나 올리지 못한 멤버는 이모지로 둔다 */
+  finishApply() {
+    const lines = this.pendingLines.map((l) => ({
+      ...l,
+      photo: this.photoOf(l.id) ? this.reuse?.get(l.id) || this.uploaded.get(l.id) || '' : '',
+    }));
+    this.close();
+    this.onApply(lines);
+  }
+
+  /* ── 3단계: 사진 올리기 ── */
+
+  showUploads() {
+    this.stage = 'upload';
+    this.dialog.dataset.stage = 'upload';
+    this.step.textContent = `3/${this.stepCount()} 사진 올리기`;
+    this.backButton.textContent = '대사 고치기';
+    this.confirmDiscard = false;
+    this.uploads.replaceChildren(
+      ...this.photosToUpload().map((l) => {
+        const item = document.createElement('div');
+        item.className = 'upload';
+        item.setAttribute('role', 'listitem');
+        item.dataset.id = l.id;
+        const glyph = Object.assign(document.createElement('span'), { className: 'glyph' });
+        glyph.append(photoGlyph(this.photoOf(l.id), l.emoji));
+        const name = Object.assign(document.createElement('span'), { className: 'label', textContent: this.defaultName(l) || l.name });
+        const status = Object.assign(document.createElement('span'), { className: 'status' });
+        item.append(glyph, name, status);
+        return item;
+      }),
+    );
+    // 숨겨진 대사 칸에 있던 포커스가 페이지로 빠지면 키(Esc 등)를 받지 못하므로 목록으로 옮긴다
+    this.uploads.focus();
+    this.runUploads();
+  }
+
+  /** 3단계의 멤버마다 상태 @param {HTMLElement} item @param {'wait' | 'fetch' | 'upload' | 'done' | 'fail'} state @param {string} [why] */
+  setUploadState(item, state, why = '') {
+    item.dataset.state = state;
+    const text = { wait: '기다리는 중', fetch: '사진 받는 중…', upload: '올리는 중…', done: '완료 ✓', fail: `실패: ${why}` }[state];
+    /** @type {HTMLElement} */ (item.querySelector('.status')).textContent = text;
+  }
+
+  /** 아직 올리지 못한 멤버의 사진을 모두 동시에 받아 올린다. 다 올리면 넣는다 */
+  async runUploads() {
+    if (this.stage !== 'upload' || this.uploadCtrl) return;
+    const ctrl = new AbortController();
+    this.uploadCtrl = ctrl;
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.uploads.children)).filter((item) => !this.uploaded.has(item.dataset.id));
+    items.forEach((item) => this.setUploadState(item, 'wait'));
+    this.nextButton.textContent = '올리는 중…';
+    this.nextButton.disabled = true;
+    this.skipButton.hidden = true;
+    this.resetHint();
+    const results = await Promise.all(
+      items.map(async (item) => {
+        const id = /** @type {string} */ (item.dataset.id);
+        try {
+          this.setUploadState(item, 'fetch');
+          const blob = await loadPhoto(this.photoOf(id));
+          if (ctrl.signal.aborted) return false;
+          if (!blob) throw new Error('사진을 받지 못했습니다');
+          this.setUploadState(item, 'upload');
+          const [res] = await client.upload([new File([blob], `${id}.jpg`, { type: 'image/jpeg' })], { signal: ctrl.signal });
+          if (ctrl.signal.aborted) return false;
+          this.uploaded.set(id, res.link);
+          this.setUploadState(item, 'done');
+          return true;
+        } catch (e) {
+          if (ctrl.signal.aborted) return false;
+          // 그림 올리기(아카커맨드)는 '1번째 이미지를 올리지 못했습니다 (…)'로 알린다. 한 장씩 올리므로 사유만 보인다
+          const msg = e instanceof Error ? e.message : String(e);
+          this.setUploadState(item, 'fail', msg.match(/\((.+)\)$/)?.[1] ?? msg);
+          return false;
+        }
+      }),
+    );
+    if (ctrl.signal.aborted) return;
+    this.uploadCtrl = null;
+    if (results.every(Boolean)) {
+      this.showHint('사진을 모두 올렸습니다. 대화문을 넣습니다');
+      // 완료 표시를 잠깐 보인 뒤 넣는다
+      setTimeout(() => {
+        if (this.isOpen && this.stage === 'upload' && !this.uploadCtrl) this.finishApply();
+      }, 400);
+      return;
+    }
+    this.nextButton.textContent = '다시 시도';
+    this.nextButton.disabled = false;
+    this.skipButton.hidden = false;
+    this.resetHint();
+    this.nextButton.focus();
+  }
+
+  /** 3단계를 그만두고 대사 쓰기로 돌아간다 (올리던 것은 멈춘다. 이미 올린 사진은 기억해 둔다) */
+  backToLines() {
+    this.uploadCtrl?.abort();
+    this.uploadCtrl = null;
+    this.uploads.replaceChildren();
+    this.showLines(false);
+    this.resetHint();
+    const rows = this.allRows();
+    if (rows.length) focusText(rows[rows.length - 1], true);
+  }
+
+  /* ── 키 ── */
+
+  /** @param {KeyboardEvent} e */
+  onKeyDown(e) {
+    if (!this.isOpen || this.picker.isOpen) return;
+    if (this.stage === 'choose') {
+      this.handleChooseKey(e);
+      return;
+    }
+    if (this.stage === 'upload') {
+      this.handleUploadKey(e);
+      return;
+    }
+    if (this.menuRow) {
+      this.handleMenuKey(e);
+      return;
+    }
+    const target = e.composedPath()[0];
+    if (target instanceof HTMLInputElement && target.classList.contains('name-input')) {
+      // 한글 조합 중의 Enter는 조합을 끝내는 키라 정하지 않는다 (조합이 끝난 뒤 Enter를 한 번 더 누른다)
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      this.finishRename(/** @type {RowEl} */ (target.closest('.row')), target, e.key === 'Enter');
+      // Ctrl+Enter는 이름을 정한 뒤 넣기까지 한다
+      if (!(e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+        e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+      e.preventDefault();
+      if (this.stage === 'members') this.showLines();
+      else this.apply();
+      return;
+    }
+    if (target instanceof HTMLInputElement) return; // 표기 이름 칸의 다른 키는 그대로 둔다
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (target instanceof HTMLTextAreaElement) {
+      if (e.key === 'F2' && !e.shiftKey) {
+        e.preventDefault();
+        this.startRename(/** @type {RowEl} */ (target.closest('.row')));
+        return;
+      }
+      if (e.key === 'F3' && !e.shiftKey) {
+        e.preventDefault(); // 브라우저의 '다음 찾기'를 막는다
+        this.openMenu(/** @type {RowEl} */ (target.closest('.row')));
+        return;
+      }
+      this.keyTarget = target;
+      if (this.keys.onKeyDown(e)) return;
+      if (this.handleTextNav(e, target)) e.preventDefault();
+      return;
+    }
+    // 버튼의 Enter·Space는 직접 누른다. stopKeyLeaks가 키 이벤트를 window에서 끊으면
+    // Firefox는 버튼의 기본 동작(클릭)을 실행하지 않는다
+    if ((e.key === 'Enter' || e.key === ' ') && target instanceof HTMLButtonElement && !e.isComposing) {
+      e.preventDefault();
+      target.click();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      this.escape();
+    } else if (e.key === 'Tab') {
+      this.trapFocus(e);
+    }
+  }
+
+  /** 3단계의 키: Esc는 대사 쓰기로, Ctrl+Enter는 다시 시도, 버튼의 Enter·Space는 누르기, Tab은 대화상자 안에서 돈다 @param {KeyboardEvent} e */
+  handleUploadKey(e) {
+    if (e.isComposing) return;
+    const target = e.composedPath()[0];
+    if (e.key === 'Escape') this.backToLines();
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) this.nextButton.disabled || this.nextButton.click();
+    else if ((e.key === 'Enter' || e.key === ' ') && target instanceof HTMLButtonElement) target.click();
+    else if (e.key === 'Tab') {
+      this.trapFocus(e);
+      return;
+    } else return;
+    e.preventDefault();
+  }
+
+  /** 대사 칸의 Enter·Tab·Esc. 처리했으면 true */
+  handleTextKey(key, shift) {
+    const ta = this.keyTarget;
+    const row = /** @type {RowEl | null} */ (ta?.closest('.row'));
+    if (!ta || !row) return false;
+    switch (key) {
+      case 'Escape':
+        this.escape();
+        return true;
+      case 'Enter':
+        if (shift) return false; // 대사 안의 줄바꿈
+        this.addRowAfter(row, true);
+        return true;
+      case 'Tab': {
+        // 다음·이전 줄로 옮긴다. 처음·마지막 줄에서는 대화상자 밖으로 나가지 않게 그 자리에 둔다
+        const to = /** @type {RowEl | null} */ (shift ? row.previousElementSibling : row.nextElementSibling);
+        if (to) focusText(to, true);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** 대사 칸의 ↑↓·Shift+←→·Backspace. 처리했으면 true @param {KeyboardEvent} e @param {HTMLTextAreaElement} ta */
+  handleTextNav(e, ta) {
+    if (e.isComposing || e.keyCode === 229) return false;
+    const row = /** @type {RowEl} */ (ta.closest('.row'));
+    // Shift+←→는 글자를 고르지 않고 그 줄의 멤버를 바꾼다
+    if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      this.cycleSpeaker(row, e.key === 'ArrowLeft');
+      return true;
+    }
+    if (e.shiftKey || ta.selectionStart !== ta.selectionEnd) return false;
+    const caret = ta.selectionStart;
+    if (e.key === 'ArrowUp' && !ta.value.slice(0, caret).includes('\n')) {
+      const prev = /** @type {RowEl | null} */ (row.previousElementSibling);
+      if (!prev) return false;
+      focusText(prev, true);
+      return true;
+    }
+    if (e.key === 'ArrowDown' && !ta.value.slice(caret).includes('\n')) {
+      const next = /** @type {RowEl | null} */ (row.nextElementSibling);
+      if (!next) return false;
+      focusText(next, true);
+      return true;
+    }
+    if (e.key === 'Backspace' && ta.value === '' && this.allRows().length > 1) {
+      this.removeRow(row);
+      return true;
+    }
+    return false;
+  }
+
+  /** Esc: 고친 것이 없으면 닫고, 있으면 한 번 더 눌러야 닫는다 */
+  escape() {
+    if (this.stage === 'upload') {
+      this.backToLines();
+      return;
+    }
+    if (this.snapshot() === this.initial || this.confirmDiscard) {
+      this.cancel();
+      return;
+    }
+    this.confirmDiscard = true;
+    this.showHint('고친 내용을 버리려면 Esc를 한 번 더 누르세요', true);
+  }
+
+  cancelDiscard() {
+    if (!this.confirmDiscard) return;
+    this.confirmDiscard = false;
+    this.resetHint();
+  }
+
+  /** Tab이 대화상자 밖으로 나가지 않게 한다 @param {KeyboardEvent} e */
+  trapFocus(e) {
+    const items = Array.from(this.root.querySelectorAll('button:not([tabindex="-1"]), textarea')).filter(
+      (el) => /** @type {HTMLElement} */ (el).offsetParent !== null && !(/** @type {HTMLButtonElement} */ (el).disabled),
+    );
+    if (!items.length) return;
+    const i = items.indexOf(/** @type {Element} */ (this.root.activeElement));
+    if (e.shiftKey && i <= 0) {
+      e.preventDefault();
+      /** @type {HTMLElement} */ (items[items.length - 1]).focus();
+    } else if (!e.shiftKey && i === items.length - 1) {
+      e.preventDefault();
+      /** @type {HTMLElement} */ (items[0]).focus();
+    }
+  }
+
+  /**
+   * 꼬리의 안내문. 글자, 또는 [키, 설명]·글자를 섞은 목록 (키는 키 모양으로 그린다. `Ctrl+Enter`처럼 +로 이은 키는 나눠 그린다)
+   * @param {string | (string | [string, string])[]} parts @param {boolean} [warn]
+   */
+  showHint(parts, warn = false) {
+    const items = (typeof parts === 'string' ? [parts] : parts).map((part) => {
+      const item = document.createElement('span');
+      item.className = 'hk';
+      if (typeof part === 'string') {
+        item.textContent = part;
+        return item;
+      }
+      const [keys, desc] = part;
+      keys.split('+').forEach((k, i) => {
+        if (i) item.append('+');
+        item.append(Object.assign(document.createElement('kbd'), { textContent: k }));
+      });
+      item.append(` ${desc}`);
+      return item;
+    });
+    this.hint.replaceChildren(...items);
+    this.hint.classList.toggle('warn', warn);
+  }
+
+  resetHint() {
+    if (this.confirmDiscard) return;
+    if (this.stage === 'members') {
+      this.showHint(this.members.length ? [`${this.members.length}명 골랐습니다`, '칩을 누르면 빼기', ['Enter', '다음']] : '대화에 넣을 멤버를 고르세요');
+    } else if (this.stage === 'upload') {
+      this.showHint(
+        this.uploadCtrl
+          ? ['같은 글에 없는 멤버 사진을 올리는 중입니다', ['Esc', '멈추고 대사 고치기']]
+          : ['올리지 못한 사진이 있습니다', ['Ctrl+Enter', '다시 시도'], ['Esc', '대사 고치기']],
+        !this.uploadCtrl,
+      );
+    } else {
+      this.showHint([
+        ['Shift+←→', '멤버 바꾸기'],
+        ['F3', '멤버 목록'],
+        ['F2', '이름 고치기'],
+        ['Tab', '줄 이동'],
+        ['Enter', '새 줄'],
+        ['Shift+Enter', '줄바꿈'],
+        ['Ctrl+Enter', this.nextButton.textContent],
+      ]);
+    }
+  }
+
+  /** @returns {RowEl[]} */
+  allRows() {
+    return /** @type {RowEl[]} */ (Array.from(this.rows.children));
+  }
+
+  lastRow() {
+    return /** @type {RowEl | null} */ (this.rows.lastElementChild);
+  }
+
+  /** 고쳤는지 비교할 내용 */
+  snapshot() {
+    return JSON.stringify([
+      this.members.map((m) => [m.id, m.emoji, m.name]),
+      this.allRows().map((r) => [r.speaker?.id, r.speaker?.emoji, r.speaker?.name, r.label, textOf(r).value]),
+    ]);
+  }
+}
+
+/** 같은 멤버인지. 둘 다 아이디가 있으면 아이디로, 아니면 이모지·이름으로 본다 @param {Speaker} a @param {Speaker} b */
+const sameSpeaker = (a, b) => (a.id && b.id ? a.id === b.id : a.emoji === b.emoji && a.name === b.name);
+
+/** 줄에 보일 이름: 표기 이름이 있으면 그것, 없으면 멤버 이름 @param {RowEl} row */
+const displayName = (row) => row.label || row.speaker?.name || '';
+
+/** @param {RowEl} row @returns {HTMLTextAreaElement} */
+const textOf = (row) => row.querySelector('.say');
+
+/** 줄의 대사 칸으로 포커스를 옮긴다 @param {RowEl} row @param {boolean} [toEnd] 커서를 끝에 둘지 */
+function focusText(row, toEnd = false) {
+  const ta = textOf(row);
+  ta.focus({ preventScroll: true });
+  if (toEnd) ta.setSelectionRange(ta.value.length, ta.value.length);
+  row.scrollIntoView({ block: 'nearest' });
+}
+
+/** 대사 칸 높이를 글 줄 수에 맞춘다 @param {HTMLTextAreaElement} ta */
+function fitHeight(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = `${ta.scrollHeight}px`;
+}
