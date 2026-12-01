@@ -25,8 +25,6 @@ const STORAGE_LIMIT = 200;
 const local = createLocalCache('photo');
 /** 사진 주소는 https://로 시작하므로 겹치지 않는다 */
 const USED_KEY = 'used';
-/** 예전에 쓴 순서를 두던 localStorage 키. 처음 읽을 때 USED_KEY로 옮긴다 */
-const LEGACY_USED_KEY = 'ArcaHoloAssistant:photo-used';
 
 /** 주소 → 정사각형 JPEG. 받지 못하면 null @type {Map<string, Promise<Blob | null>>} */
 const cache = new Map();
@@ -112,17 +110,8 @@ async function save(url, blob) {
 
 /** 쓴 순서 (오래 쓰지 않은 것이 앞) @returns {string[]} */
 function readUsed() {
-  let raw = local.get(USED_KEY);
-  if (raw === null) {
-    try {
-      raw = localStorage.getItem(LEGACY_USED_KEY);
-      if (raw !== null) localStorage.removeItem(LEGACY_USED_KEY);
-    } catch {
-      raw = null;
-    }
-  }
   try {
-    const used = JSON.parse(raw || '[]');
+    const used = JSON.parse(local.get(USED_KEY) || '[]');
     return Array.isArray(used) ? used.filter((u) => typeof u === 'string') : [];
   } catch {
     return [];
