@@ -32,6 +32,6 @@ export const SAMPLE_MEMBERS = [
   twitter: twitter ? [twitter] : [],
   // 예시 데이터는 트위터 계정 이름을 유튜브 핸들로도 쓴다
   youtube: twitter ? [`@${twitter}`] : [],
-  // 졸업 설정 시험용
+  // 졸업 설정 테스트용
   graduated: ko === '키류 코코',
 }));

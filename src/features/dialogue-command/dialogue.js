@@ -8,10 +8,10 @@
  * 저장 뒤에도 남는 것을 확인했다(U+200B는 지워진다). 알아볼 때는 이 표시와 표의 style을 함께 본다.
  * 표시 바로 뒤에는 멤버 아이디(members/index.js의 Member.id)를 태그 글자(U+E0000 + ASCII 코드, 보이지 않는 글자)로 붙인다.
  * 이름이 바뀌어도 다시 고칠 때 같은 멤버로 알아보기 위해서다. 태그 글자는 앞 글자에 붙는 글자라 표시와 한 덩어리가 되어
- * 에디터에서 커서가 한 번에 지나간다. 저장 뒤에도 남는 것을 확인했다(그림의 alt·title 속성은 지워진다).
- * 멤버 칸에는 이모지 대신 프로필 사진(아카라이브에 올린 그림, <img>)을 둘 수 있다. 사이트가 저장할 때 그림의 alt를 지우므로,
- * alt가 없는 그림을 프로필 사진으로 본다(글 보기에서 복사한 twemoji 그림은 alt가 이모지다).
- * 그림 주소는 경로 + 조회 키(expires·key)이고 키는 페이지를 열 때마다 서버가 새로 붙이므로, 본문에 있는 주소만 다시 쓴다(readPhotos).
+ * 에디터에서 커서가 한 번에 지나간다. 저장 뒤에도 남는 것을 확인했다(이미지의 alt·title 속성은 지워진다).
+ * 멤버 칸에는 이모지 대신 프로필 사진(아카라이브에 올린 이미지, <img>)을 둘 수 있다. 사이트가 저장할 때 이미지의 alt를 지우므로,
+ * alt가 없는 이미지를 프로필 사진으로 본다(글 보기에서 복사한 twemoji 이미지는 alt가 이모지다).
+ * 이미지 주소는 경로 + 조회 키(expires·key)이고 키는 페이지를 열 때마다 서버가 새로 붙이므로, 본문에 있는 주소만 다시 쓴다(readPhotos).
  * 아이디 말고 내용(이름·대사)은 숨긴 데이터에 따로 담지 않고 보이는 글자에서 다시 읽는다.
  * 사용자가 에디터에서 대사를 직접 고쳐도 다시 편집할 때 어긋나지 않게 하기 위해서다.
  */
@@ -31,7 +31,7 @@ const STYLE = {
   emoji: `width:48px;${CELL};text-align:center;font-size:28px;line-height:1.3`,
   emojiMany: `width:48px;${CELL};text-align:center;font-size:18px;line-height:1.3`,
   photoCell: `width:48px;${CELL};text-align:center;line-height:0`,
-  // 에디터(Froala)가 그림에 붙이는 여백(class)을 inline style로 덮는다
+  // 에디터(Froala)가 이미지에 붙이는 여백(class)을 inline style로 덮는다
   photo: 'width:40px;height:40px;border-radius:50%;object-fit:cover;margin:0;vertical-align:top',
   body: CELL,
   // 이름도 글자색을 정하지 않고 사이트 글자색을 옅게 보인다 (말풍선과 같은 이유)
@@ -48,7 +48,7 @@ const STYLE = {
  * @property {string} emoji  멤버 이모지
  * @property {string} name   보일 이름
  * @property {string} text   대사 (줄바꿈은 \n)
- * @property {string} [photo] 멤버 칸에 넣을 프로필 사진 주소 (본문에 이미 올린 아카라이브 그림). 없으면 이모지
+ * @property {string} [photo] 멤버 칸에 넣을 프로필 사진 주소 (본문에 이미 올린 아카라이브 이미지). 없으면 이모지
  */
 
 const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
@@ -73,15 +73,15 @@ export function buildHtml(lines) {
 const emojiCell = (emoji) =>
   `<td style="${glyphCount(emoji) > 1 ? STYLE.emojiMany : STYLE.emoji}">${escapeHtml(emoji)}</td>`;
 
-/** 프로필 사진 멤버 칸 @param {string} src 아카라이브에 올린 그림 주소 */
+/** 프로필 사진 멤버 칸 @param {string} src 아카라이브에 올린 이미지 주소 */
 export const photoCell = (src) => `<td style="${STYLE.photoCell}"><img src="${escapeHtml(src)}" style="${STYLE.photo}"></td>`;
 
-/** 멤버 칸의 프로필 사진 그림. 없으면 null @param {HTMLTableCellElement} cell */
+/** 멤버 칸의 프로필 사진 이미지. 없으면 null @param {HTMLTableCellElement} cell */
 const photoOfCell = (cell) =>
   /** @type {HTMLImageElement | null} */ (Array.from(cell.querySelectorAll('img')).find((img) => !img.alt) ?? null);
 
 /**
- * 본문의 대화문에 이미 올린 프로필 사진. 멤버 아이디 → 그림 주소 (먼저 나온 것)
+ * 본문의 대화문에 이미 올린 프로필 사진. 멤버 아이디 → 이미지 주소 (먼저 나온 것)
  * @param {Element} root 에디터 본문
  * @returns {Map<string, string>}
  */
@@ -95,7 +95,7 @@ export function readPhotos(root) {
       const src = img?.getAttribute('src');
       const name = body.querySelector('span');
       const id = name ? decodeId(readText(name)) : '';
-      // 에디터가 올리는 중인 그림(blob:) 등 주소가 아닌 것은 건너뛴다
+      // 에디터가 올리는 중인 이미지(blob:) 등 주소가 아닌 것은 건너뛴다
       if (id && src && !photos.has(id) && /^(?:https?:)?\/\//.test(src)) photos.set(id, src);
     }
   }
@@ -161,7 +161,7 @@ export function parseDialogue(table) {
 /**
  * 읽은 줄의 멤버를 지금 멤버 목록에 맞춘다. 아이디로 찾고, 아이디가 없는 줄(아이디를 넣기 전에 만든 대화문)은
  * 이름이 같은 멤버가 하나뿐일 때 그 멤버로 본다. 찾으면 이모지를 지금 것으로 바꾸고 아이디를 채운다. 못 찾으면 그대로 둔다.
- * 이름은 대화문에 적힌 그대로 둔다: 편집기에서 바꾼 표기 이름일 수 있기 때문이다.
+ * 이름은 대화문에 적힌 그대로 둔다: 에디터에서 바꾼 표기 이름일 수 있기 때문이다.
  * @param {Line[]} lines
  * @param {import('../members/api.js').Member[]} members
  * @returns {Line[]}
@@ -182,7 +182,7 @@ export function matchMembers(lines, members) {
 /**
  * 요소의 글자. br은 줄바꿈으로 읽는다.
  * 글 수정 화면에서는 이모지가 원문 글자로 나오지만, 글 보기에서 복사해 붙여넣은 대화문은
- * 사이트가 바꾼 twemoji 그림(`<img alt="👯">`)일 수 있어 그림은 alt로 읽는다
+ * 사이트가 바꾼 twemoji 이미지(`<img alt="👯">`)일 수 있어 이미지는 alt로 읽는다
  * @param {Node} node
  */
 function readText(node) {

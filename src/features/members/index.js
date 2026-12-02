@@ -4,7 +4,7 @@ import { refreshMembers } from './data.js';
 /**
  * 멤버 정보 (의존 모듈). 멤버 목록 받기·검색·프로필 사진·멤버 피커·계정 링크 명령어를 다른 기능에 준다(api.js).
  * 스스로 켜고 끄지 않고, `requires: ['members']`를 적은 기능이 api.js로 가져다 쓴다.
- * 멤버 목록은 쓰는 기능이 loadMembers를 부를 때 받으므로 run()이 없다.
+ * 멤버 목록은 쓰는 기능이 loadMembers를 호출할 때 받으므로 run()이 없다.
  * @type {import('../index.js').Feature}
  */
 export default {

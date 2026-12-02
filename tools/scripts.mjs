@@ -1,12 +1,12 @@
-// 시험 도구가 다루는 유저스크립트 목록. 저장소마다 이 파일만 다르고 tools/의 나머지는 같다.
+// 테스트 도구가 다루는 유저스크립트 목록. 저장소마다 이 파일만 다르고 tools/의 나머지는 같다.
 //
 // - OWN: 이 저장소의 스크립트(홀로라이브 커맨드). 패키지가 저장소 루트에 있다.
 //   dir은 저장소 루트 기준 패키지 폴더(vite.config.js가 있는 곳), config는 그 폴더의 vite 설정 파일(없으면 vite.config.js)
-// - 아카커맨드는 다른 저장소(ArcaCommandCore)에 있다. 함께 시험하려면(시험에 꼭 필요하다) 커밋하지 않는 tools/siblings.local.json에 적는다 (상대 경로는 저장소 루트 기준):
+// - 아카커맨드는 다른 저장소(ArcaCommandCore)에 있다. 함께 테스트하려면(테스트에 꼭 필요하다) 커밋하지 않는 tools/siblings.local.json에 적는다 (상대 경로는 저장소 루트 기준):
 //     { "<스크립트 id>": { "dir": "<패키지 폴더>", "name": "<이름>", "log": "[<로그 접두어>]" } }
 //   폴더가 없으면 띄우지도 설치하지도 않는다.
 //
-// id: 스크립트 id(클라이언트 id·시작 지연 장치의 키와 같다), log: 콘솔 로그 접두어 (그 스크립트의 src/platform/log.js).
+// id: 스크립트 id(클라이언트 id·디버그 게이트의 키와 같다), log: 콘솔 로그 접두어 (그 스크립트의 src/platform/log.js).
 // 목록 순서가 띄우기·설치 순서다. 아카커맨드가 먼저 오도록 다른 저장소의 스크립트를 앞에 둔다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SIBLINGS_FILE = path.join(REPO_ROOT, 'tools', 'siblings.local.json');
 
-/** 사용자가 띄우는 `pnpm dev` 서버 포트 (이 저장소와 아카커맨드를 쓰는 다른 저장소). 시험에 쓰지 않는다 */
+/** 사용자가 띄우는 `pnpm dev` 서버 포트 (이 저장소와 아카커맨드를 쓰는 다른 저장소). 테스트에 쓰지 않는다 */
 export const USER_PORTS = [3200, 3210, 3220, 3230, 3231];
 
 /** @typedef {{ id: string, name: string, log: string, dir: string, config?: string, sibling?: boolean }} ScriptInfo */

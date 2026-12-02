@@ -4,18 +4,18 @@ import { createStore } from '../platform/storage.js';
 import { log, error } from '../platform/log.js';
 
 /**
- * Apps Script 웹 앱(gas/) 호출. 모든 기능·커맨드가 이 파일로만 서버를 부른다.
+ * Apps Script 웹 앱(gas/) 호출. 모든 기능·커맨드가 이 파일로만 서버를 호출한다.
  * 요청: GET <주소>?resource=<이름>  응답: { ok: true, data } | { ok: false, error }
  */
 
 /**
  * 버전 배포 주소 (`.../macros/s/<배포 ID>/exec`, 액세스: 모든 사용자). 디버그·배포 빌드 모두 이 주소를 쓴다.
- * 테스트 배포(`/dev`)는 스크립트 편집 권한이 있는 구글 계정 로그인이 필요해 자동화 시험 브라우저에서 열 수 없기 때문이다.
+ * 테스트 배포(`/dev`)는 스크립트 편집 권한이 있는 구글 계정 로그인이 필요해 자동화 테스트 브라우저에서 열 수 없기 때문이다.
  * 갱신은 `pnpm exec clasp redeploy <배포 ID>`로 같은 주소를 유지한다.
  */
 const API_EXEC_URL = 'https://script.google.com/macros/s/AKfycbxg8zFYQeu53_vA3NLw1vjS61IUgwnsCRxp15w2UUdJull0MTYPx5r24gqaafK6Qs4/exec';
 
-/** 실제로 호출할 주소. 비어 있으면 서버를 부르지 않는다. */
+/** 실제로 호출할 주소. 비어 있으면 서버를 호출하지 않는다. */
 const API_URL = API_EXEC_URL;
 
 /**
@@ -28,10 +28,10 @@ const REQUEST_TIMEOUT_MS = 15000;
 
 const store = createStore('api');
 
-/** 진행 중인 loadResource 요청. 같은 리소스를 여러 기능이 불러도 서버에는 한 번만 묻는다 @type {Map<string, Promise<any>>} */
+/** 진행 중인 loadResource 요청. 같은 리소스를 여러 기능이 호출해도 서버에는 한 번만 묻는다 @type {Map<string, Promise<any>>} */
 const inflight = new Map();
 
-/** 서버를 부를 수 있는지 (주소가 설정됐는지) */
+/** 서버를 호출할 수 있는지 (주소가 설정됐는지) */
 export const isApiConfigured = () => Boolean(API_URL);
 
 /**
@@ -60,9 +60,9 @@ export async function apiGet(resource, params = {}) {
 
 /**
  * 리소스를 저장소에 캐시해 가며 불러온다. 저장해 둔 값이 있으면 먼저 넘기고,
- * 오래됐거나 없으면 서버에서 받아 다시 넘긴다 (onData가 두 번 불릴 수 있다).
- * 네트워크를 기다리지 않으므로 기능의 run()에서 바로 불러도 된다.
- * 같은 리소스를 받는 중에 또 부르면 그 요청의 응답을 함께 쓴다.
+ * 오래됐거나 없으면 서버에서 받아 다시 넘긴다 (onData가 두 번 호출될 수 있다).
+ * 네트워크를 기다리지 않으므로 기능의 run()에서 바로 호출해도 된다.
+ * 같은 리소스를 받는 중에 또 호출하면 그 요청의 응답을 함께 쓴다.
  *
  * @template T
  * @param {string} resource
@@ -70,7 +70,7 @@ export async function apiGet(resource, params = {}) {
  * @param {(data: T) => void} opts.onData
  * @param {(raw: any) => T} [opts.parse] 받은 data를 검사·정리한다. 던지면 받기 실패로 본다
  * @param {number} [opts.maxAge] 캐시 유효 시간(ms)
- * @param {AbortSignal} [opts.signal] 주면 abort될 때까지 저장해 둔 값이 바뀔 때마다(`refreshResource`, 다른 탭에서 받은 것 포함) onData를 다시 부른다
+ * @param {AbortSignal} [opts.signal] 주면 abort될 때까지 저장해 둔 값이 바뀔 때마다(`refreshResource`, 다른 탭에서 받은 것 포함) onData를 다시 호출한다
  */
 export function loadResource(resource, { onData, parse = (d) => d, maxAge = DEFAULT_MAX_AGE_MS, signal }) {
   const key = `cache:${resource}`;
@@ -78,7 +78,7 @@ export function loadResource(resource, { onData, parse = (d) => d, maxAge = DEFA
   const cached = store.get(key);
   if (cached && 'data' in cached) onData(cached.data);
   if (signal) {
-    // 저장소가 바뀌면 onData를 부르므로, 아래에서 받은 값은 저장만 하고 직접 넘기지 않는다
+    // 저장소가 바뀌면 onData를 호출하므로, 아래에서 받은 값은 저장만 하고 직접 넘기지 않는다
     store.onChange(key, (value) => {
       if (!signal.aborted && value && typeof value === 'object' && 'data' in value) onData(/** @type {any} */ (value).data);
     }, signal);

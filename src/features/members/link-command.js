@@ -7,24 +7,24 @@ import { loadPhoto } from './photo.js';
 
 /**
  * 멤버의 계정(트위터·유튜브 등) 링크를 열거나 넣는 명령어. 트위터·유튜브 명령어가 함께 쓴다. 키 처리·목록은 명령어 엔진이 한다.
- * - 명령어 입력창: 후보를 골라 그 계정을 새 탭으로 연다
+ * - 명령어 팔레트: 후보를 골라 그 계정을 새 탭으로 연다
  * - 글쓰기 본문·댓글창: 커서 아래 후보에서 Enter로 링크를 넣고, Ctrl+Enter로 계정을 배경 탭으로 연다(목록은 그대로).
- *   키워드 없이 `/<명령어>` + Enter를 치면 검색창과 격자 피커(기수·유닛 묶음)를 연다
+ *   키워드 없이 `/<명령어>` + Enter를 치면 검색창과 그리드 피커(기수·유닛 그룹)를 연다
  * 계정이 여럿(서브 계정)인 멤버는 고른 뒤 어느 계정인지 한 번 더 고른다 (Candidate.options)
- * 플래그 `-g`: 졸업 멤버도 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/tw -g 코코`, `/tw -g` + Enter 격자 피커)
+ * 플래그 `-g`: 졸업 멤버도 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/tw -g 코코`, `/tw -g` + Enter 그리드 피커)
  *
  * @typedef {object} LinkCommandSpec
  * @property {string} name        명령어 이름 (예: 'tw')
  * @property {string[]} aliases   다른 이름 (예: ['x', '트위터'])
  * @property {'twitter' | 'youtube'} field  계정 목록이 든 멤버 필드. 맨 앞이 대표 계정이다
  * @property {string} service     서비스 이름 (예: '트위터'). 안내 문구에 쓴다
- * @property {string} description 명령어 입력창 설명
+ * @property {string} description 명령어 팔레트 설명
  * @property {string} fieldDescription 본문·댓글창 명령어 목록에 보일 짧은 설명
  * @property {string} fieldGlyph  본문·댓글창 명령어 목록에 보일 이모지
- * @property {string} fallbackGlyph 멤버에 이모지가 없을 때 쓰는 그림
+ * @property {string} fallbackGlyph 멤버에 이모지가 없을 때 쓰는 이미지
  * @property {[string, string]} accountLabels 대표 계정·서브 계정 구분 (예: ['본계정', '서브 계정'])
  * @property {(account: string) => string} url     계정 주소
- * @property {(account: string) => string} display 후보에 보일 계정 글자 (예: '@pekora')
+ * @property {(account: string) => string} display 후보에 보일 계정 문자열 (예: '@pekora')
  */
 
 /** 이름 뒤에 쓸 수 있는 플래그 (command/command-line.js) @type {import('arca-command-client').CommandDef['flags']} */
@@ -65,7 +65,7 @@ export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false
     },
   };
 
-  /** 계정 링크. 본문에는 주소를 글자로 한 링크를, 댓글창에는 주소를 넣는다 @param {string} account */
+  /** 계정 링크. 본문에는 주소를 텍스트로 한 링크를, 댓글창에는 주소를 넣는다 @param {string} account */
   const link = (account) => {
     const url = escapeHtml(spec.url(account));
     return { html: `<a href="${url}">${url}</a>&nbsp;`, text: `${spec.url(account)} ` };
@@ -90,7 +90,7 @@ export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false
         verb: '넣기',
         ctrlEnter: `${spec.service} 열기`,
       },
-      // 격자에서 검색어가 없으면 기수·유닛 묶음, 그 밖에는 점수순
+      // 그리드에서 검색어가 없으면 기수·유닛 그룹, 그 밖에는 점수순
       suggest({ args, flags, view }) {
         const items = getIndex(flags);
         if (view === 'grid' && !args.trim()) return memberGroups(groupItems(items), look);

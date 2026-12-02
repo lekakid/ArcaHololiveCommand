@@ -1,8 +1,8 @@
 /**
  * 리소스 `members`: 멤버 목록. 이모지 명령어(/e)·트위터 명령어(/tw)·유튜브 명령어(/yt) 등 멤버를 다루는 명령어가 함께 쓴다.
  *
- * 시트 형식 ('members' 시트, 1행은 머리글):
- *   열은 머리글 이름으로 찾으므로 순서를 바꾸거나 열을 더해도 된다. 아래 이름의 열만 읽는다.
+ * 시트 형식 ('members' 시트, 1행은 헤더):
+ *   열은 헤더 이름으로 찾으므로 순서를 바꾸거나 열을 더해도 된다. 아래 이름의 열만 읽는다.
  *   한국어 이름 | 영어 이름 | 유닛 | 별명 | 이모지 | 트위터 | 유튜브 | 졸업 | 아이디 | 사진
  *   - 유닛·별명·트위터·유튜브는 쉼표·줄바꿈으로 여러 개 적는다 (유닛 예: 3기, 홀로판타지, JP)
  *   - 트위터는 계정 이름(usadapekora)을 적는다. @usadapekora나 https://x.com/usadapekora도 받는다. 맨 앞이 대표 계정이다
@@ -13,8 +13,8 @@
  *     이미 적힌 아이디는 고치지 않는다. 형식이 틀리거나 앞줄과 겹치면 로그를 남기고 응답에서 id를 ''로 보낸다.
  *   - 사진은 프로필 사진 주소다(대화문 명령어가 쓴다). 빈 칸은 읽을 때 서버가 대표 유튜브 채널의 사진(없으면 대표 트위터 계정의 사진)을
  *     찾아 적는다. 찾지 못한 줄은 6시간 동안 다시 찾지 않는다. 열이 없으면 오른쪽 끝에 만든다.
- *     사진을 바꾼 멤버는 칸을 비우거나, 편집기에서 refreshMemberPhotos()를 실행해 모두 다시 찾는다.
- *     유튜브(yt3.googleusercontent.com·yt3.ggpht.com)·트위터(pbs.twimg.com) 그림 주소만 받는다. 다른 주소는 응답에서 ''로 보낸다
+ *     사진을 바꾼 멤버는 칸을 비우거나, 에디터에서 refreshMemberPhotos()를 실행해 모두 다시 찾는다.
+ *     유튜브(yt3.googleusercontent.com·yt3.ggpht.com)·트위터(pbs.twimg.com) 이미지 주소만 받는다. 다른 주소는 응답에서 ''로 보낸다
  *   - 한국어 이름·영어 이름이 모두 빈 줄은 건너뛴다
  * data: [{ id, photo, ko, en, units: string[], aliases: string[], emoji, twitter: string[], youtube: string[], graduated: boolean }]
  */
@@ -23,7 +23,7 @@ const MEMBERS_SHEET_NAME = 'members';
 /** 'members'로 바꾸기 전의 시트 이름. setupMembersSheet()가 이 시트를 'members'로 바꾼다 */
 const MEMBERS_LEGACY_SHEET_NAME = 'emoji';
 
-/** 머리글 이름 → 응답 필드 */
+/** 헤더 이름 → 응답 필드 */
 const MEMBERS_COLUMNS = {
   '한국어 이름': 'ko',
   '영어 이름': 'en',
@@ -44,10 +44,10 @@ const MEMBERS_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MEMBERS_TRUE_VALUES = ['true', 'o', 'y', 'yes', '1', 'v', '✓', '✔', '졸업'];
 
 /**
- * 'members' 시트를 준비한다. 편집기에서 한 번 직접 실행한다.
+ * 'members' 시트를 준비한다. 에디터에서 한 번 직접 실행한다.
  * - 옛 'emoji' 시트가 있으면 이름을 'members'로 바꾼다 (내용은 그대로)
- * - 둘 다 없으면 머리글과 함께 새로 만든다
- * - 머리글에 없는 열(예: 트위터·유튜브·졸업)은 오른쪽 끝에 더한다. 새로 더한 졸업 열은 체크박스로 만든다
+ * - 둘 다 없으면 헤더와 함께 새로 만든다
+ * - 헤더에 없는 열(예: 트위터·유튜브·졸업)은 오른쪽 끝에 더한다. 새로 더한 졸업 열은 체크박스로 만든다
  * - 열을 MEMBERS_COLUMNS 순서로 옮긴다 (이 목록에 없는 열은 그 오른쪽에 남는다)
  * 여러 번 실행해도 된다.
  */
@@ -83,7 +83,7 @@ function setupMembersSheet() {
   return sheet.getName();
 }
 
-/** 졸업 열(0부터 센 열 번호)의 2행부터 끝까지를 체크박스로 만든다. 이미 값이 있는 열에는 부르지 않는다 */
+/** 졸업 열(0부터 센 열 번호)의 2행부터 끝까지를 체크박스로 만든다. 이미 값이 있는 열에는 호출하지 않는다 */
 function membersGraduatedCheckbox_(sheet, index) {
   if (index < 0 || sheet.getMaxRows() < 2) return;
   sheet.getRange(2, index + 1, sheet.getMaxRows() - 1, 1).insertCheckboxes();
@@ -198,7 +198,7 @@ const MEMBERS_PHOTO_RETRY_SECONDS = 6 * 60 * 60;
 const MEMBERS_PHOTO_SIZE = 176;
 
 /**
- * 편집기에서 직접 실행한다: 모든 멤버의 사진을 다시 찾아 적는다(멤버가 사진을 바꿨을 때).
+ * 에디터에서 직접 실행한다: 모든 멤버의 사진을 다시 찾아 적는다(멤버가 사진을 바꿨을 때).
  * 찾지 못한 줄은 원래 값을 그대로 둔다.
  */
 function refreshMemberPhotos() {
@@ -224,7 +224,7 @@ function membersFillPhotos_(sheet, values, col, cell, all) {
   const isMember = (row) => Boolean(cell(row, 'ko') || cell(row, 'en'));
   const photos = rows.map((row) => membersPhotoUrl_(cell(row, 'photo')));
   const cache = CacheService.getScriptCache();
-  // 찾지 못한 줄은 한동안 다시 찾지 않는다 (요청마다 유튜브·트위터를 부르지 않게). 표시는 줄의 계정으로 둔다
+  // 찾지 못한 줄은 한동안 다시 찾지 않는다 (요청마다 유튜브·트위터를 호출하지 않게). 표시는 줄의 계정으로 둔다
   const missKey = (row) => `members:photo-miss3:${cell(row, 'youtube')}|${cell(row, 'twitter')}`.slice(0, 250);
   const todo = rows
     .map((row, i) => i)
@@ -347,7 +347,7 @@ function membersFindPhotos_(accounts) {
   return photos;
 }
 
-/** 받는 그림 주소(유튜브·트위터 프로필 사진)만 남기고 크기를 MEMBERS_PHOTO_SIZE로 맞춘다. 아니면 '' */
+/** 받는 이미지 주소(유튜브·트위터 프로필 사진)만 남기고 크기를 MEMBERS_PHOTO_SIZE로 맞춘다. 아니면 '' */
 function membersPhotoUrl_(text) {
   const s = String(text || '').trim();
   const yt = s.match(/^https:\/\/yt3\.(?:googleusercontent\.com|ggpht\.com)\/((?:ytc\/)?[A-Za-z0-9_-]+)(?:=[^?#\s]*)?$/);

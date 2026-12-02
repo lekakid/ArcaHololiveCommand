@@ -30,17 +30,17 @@ export function memberCandidate(r, opts = {}) {
 }
 
 /**
- * 후보의 그림 (이모지, 사진이 있으면 사진)
+ * 후보의 이미지 (이모지, 사진이 있으면 사진)
  * @param {import('./data.js').Member} m @param {MemberCandidateOptions} [opts]
  */
 export function memberLook(m, { glyph = (x) => x.emoji, photo } = {}) {
   const url = photo?.(m);
-  // 사진은 주소를 picture로 넘기고, 명령어 정의의 picture(loadPhoto)가 그림을 준다
+  // 사진은 주소를 picture로 넘기고, 명령어 정의의 picture(loadPhoto)가 이미지를 준다
   return { glyph: glyph(m), picture: url || undefined };
 }
 
 /**
- * 묶은 검색 대상(search.js의 groupItems)을 격자용 묶은 후보로
+ * 그룹으로 나눈 검색 대상(search.js의 groupItems)을 그리드용 그룹 후보로
  * @param {import('./search.js').ResultGroup[]} groups @param {MemberCandidateOptions} [opts]
  * @returns {{ groups: { name: string, candidates: import('arca-command-client').Candidate[] }[] }}
  */

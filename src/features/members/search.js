@@ -23,14 +23,14 @@ const MAX_RESULTS = 100;
  *
  * @typedef {object} SearchResult
  * @property {import('./data.js').Member} item
- * @property {string} label   상태줄·풍선에 보일 이름 (유닛 일치면 `멤버 · 유닛`)
+ * @property {string} label   상태 표시줄·풍선에 보일 이름 (유닛 일치면 `멤버 · 유닛`)
  * @property {string} name    목록에 보일 멤버 이름
  * @property {string} chip    한국어 이름이 아닌 키(영어 이름·별명·유닛)로 맞았을 때 그 키. 아니면 ''
  * @property {[number, number] | null} hit  맞은 글자 범위 [시작, 길이]. 이름 일치면 name, 아니면 chip 안의 위치.
  *                                          초성 검색처럼 글자 그대로 맞지 않았으면 null
  *
  * @typedef {object} ResultGroup
- * @property {string} name   묶음 제목 (기수·유닛)
+ * @property {string} name   그룹 제목 (기수·유닛)
  * @property {SearchResult[]} results
  */
 
@@ -135,9 +135,9 @@ export function search(index, query) {
 }
 
 /**
- * 검색어가 없을 때 보일 기수·유닛 묶음.
- * 묶음 제목은 각 멤버의 첫 번째 유닛(시트 D열 맨 앞 값)들이고, 시트에 처음 나온 순서를 따른다.
- * 멤버가 이 제목 중 둘 이상에 속하면(예: 1기 + GAMERS) 그 묶음마다 모두 넣는다.
+ * 검색어가 없을 때 보일 기수·유닛 그룹.
+ * 그룹 제목은 각 멤버의 첫 번째 유닛(시트 D열 맨 앞 값)들이고, 시트에 처음 나온 순서를 따른다.
+ * 멤버가 이 제목 중 둘 이상에 속하면(예: 1기 + GAMERS) 그 그룹마다 모두 넣는다.
  * 유닛이 없거나 제목에 해당하는 유닛이 없는 멤버는 맨 뒤 '기타'에 넣는다.
  * @param {IndexedItem[]} index
  * @returns {ResultGroup[]}

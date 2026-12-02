@@ -74,7 +74,7 @@ function apiSpreadsheet_() {
   return ss;
 }
 
-/** 시트가 없으면 머리글과 함께 만든다. 리소스별 setup 함수에서 쓴다. */
+/** 시트가 없으면 헤더와 함께 만든다. 리소스별 setup 함수에서 쓴다. */
 function apiEnsureSheet_(name, header) {
   const ss = apiSpreadsheet_();
   const sheet = ss.getSheetByName(name) || ss.insertSheet(name);

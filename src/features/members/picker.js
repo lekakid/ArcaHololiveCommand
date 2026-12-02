@@ -2,7 +2,7 @@ import { Picker } from '../../ui/picker/picker.js';
 import { photoGlyph } from './photo-glyph.js';
 
 /**
- * 멤버 피커 옵션. 피커(ui/picker)의 PickerOptions에서 그림 옵션만 멤버에 맞게 바꾼다.
+ * 멤버 피커 옵션. 피커(ui/picker)의 PickerOptions에서 이미지 옵션만 멤버에 맞게 바꾼다.
  * @typedef {Omit<import('../../ui/picker/picker.js').PickerOptions, 'glyph' | 'picture'> & {
  *   glyph?: (member: import('./data.js').Member) => string,
  *   photo?: (member: import('./data.js').Member) => string,
@@ -13,7 +13,7 @@ import { photoGlyph } from './photo-glyph.js';
  */
 
 /**
- * 멤버를 고르는 피커 (커서 아래 목록·격자). 후보는 search.js의 search·groupItems 결과를 넘긴다.
+ * 멤버를 고르는 피커 (커서 아래 목록·그리드). 후보는 search.js의 search·groupItems 결과를 넘긴다.
  * @param {MemberPickerOptions} options
  * @param {ConstructorParameters<typeof Picker>[1]} handlers
  */

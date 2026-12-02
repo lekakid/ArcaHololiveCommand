@@ -31,7 +31,7 @@ const sameUrl = (a, b) => {
 };
 
 await mod.withBrowser(async (browser) => {
-  // 주소를 주지 않았으면 새 탭에서 시험할 채널을 찾는다 (그 탭을 그대로 쓴다)
+  // 주소를 주지 않았으면 새 탭에서 테스트할 채널을 찾는다 (그 탭을 그대로 쓴다)
   const finder = givenUrl ? null : await openPage(browser);
   const url = givenUrl ?? (await findTestChannel(/** @type {import('puppeteer-core').Page} */ (finder)));
   const existing = finder ? null : (await browser.pages()).find((p) => sameUrl(p.url(), url));

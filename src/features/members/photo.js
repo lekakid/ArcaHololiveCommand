@@ -3,19 +3,19 @@ import { httpGet } from '../../platform/http.js';
 import { createLocalCache } from '../../platform/local-cache.js';
 
 /**
- * 멤버 프로필 사진 (members/index.js의 Member.photo: 유튜브·트위터 그림 주소) 받기·캐시.
- * 화면에 그리는 것은 members/photo-glyph.js의 photoGlyph가 맡고, 대화문 편집기는 받은 JPEG를 그대로 올린다.
+ * 멤버 프로필 사진 (members/index.js의 Member.photo: 유튜브·트위터 이미지 주소) 받기·캐시.
+ * 화면에 그리는 것은 members/photo-glyph.js의 photoGlyph가 맡고, 대화문 에디터는 받은 JPEG를 그대로 올린다.
  *
- * arca.live의 CSP(img-src 'self')가 외부 그림·data:·blob: 주소를 모두 막으므로 <img>로 보이지 않는다.
+ * arca.live의 CSP(img-src 'self')가 외부 이미지·data:·blob: 주소를 모두 막으므로 <img>로 보이지 않는다.
  * 그래서 GM_xmlhttpRequest(platform/http.js)로 받아 Blob으로 넘긴다.
  *
- * 받은 그림은 PHOTO_SIZE 정사각형 JPEG(5~7KB)로 줄여 arca.live의 localStorage에 남긴다. 격자 피커는 멤버 수십 명을 한 번에 그리므로
+ * 받은 이미지는 PHOTO_SIZE 정사각형 JPEG(5~7KB)로 줄여 arca.live의 localStorage에 남긴다. 그리드 피커는 멤버 수십 명을 한 번에 그리므로
  * 페이지마다 다시 받지 않기 위해서다(GM 저장소에 두지 않는 까닭은 platform/local-cache.js에 있다). 사진이 바뀌면 서버가 주는 주소도 바뀌므로
  * 주소를 키로 쓴다.
- * 이 그림은 원본 프로필 사진이다. 아카라이브에 올린 그림 주소는 조회 키가 만료되므로 여기 저장하지 않는다.
+ * 이 이미지는 원본 프로필 사진이다. 아카라이브에 올린 이미지 주소는 조회 키가 만료되므로 여기 저장하지 않는다.
  */
 
-/** 저장·업로드하는 그림 크기(px). 글에는 40px로 보이므로 고해상도 화면을 생각해 두 배보다 조금 크게 둔다 */
+/** 저장·업로드하는 이미지 크기(px). 글에는 40px로 보이므로 고해상도 화면을 생각해 두 배보다 조금 크게 둔다 */
 const PHOTO_SIZE = 96;
 const REQUEST_TIMEOUT_MS = 15000;
 /** 저장해 둘 사진 수. 넘으면 오래 쓰지 않은 것부터 지운다 (사진이 바뀌어 남은 옛 주소 정리) */

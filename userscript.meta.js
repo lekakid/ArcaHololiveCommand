@@ -3,7 +3,7 @@ const REPO = 'https://github.com/lekakid/ArcaHololiveCommand';
 const RELEASE = `${REPO}/releases/latest/download`;
 
 /**
- * 유저스크립트 메타데이터 (==UserScript== 머리글). vite.config.js가 vite-plugin-monkey에 넘긴다.
+ * 유저스크립트 메타데이터 (==UserScript== 헤더). vite.config.js가 vite-plugin-monkey에 넘긴다.
  * @param {{ version: string, debug: boolean }} build
  */
 export default function userscriptMeta({ version, debug }) {
@@ -17,7 +17,7 @@ export default function userscriptMeta({ version, debug }) {
     match: ['https://arca.live/b/*'],
     'run-at': 'document-idle',
     // Apps Script 웹 앱 (멤버 목록·환율). 응답이 googleusercontent.com으로 리디렉션된다
-    // twemoji 그림 (ui/twemoji.js)
+    // twemoji 이미지 (ui/twemoji.js)
     // 멤버 프로필 사진: 유튜브·트위터
     connect: ['script.google.com', 'script.googleusercontent.com', 'cdn.jsdelivr.net', 'yt3.googleusercontent.com', 'pbs.twimg.com'],
     grant: [],

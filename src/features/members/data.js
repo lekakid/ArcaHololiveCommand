@@ -11,12 +11,12 @@ import { SAMPLE_MEMBERS } from './sample.js';
  * @property {string} ko         한국어 이름
  * @property {string} en         영어 이름
  * @property {string[]} aliases  별명
- * @property {string[]} units    소속 유닛·기수·지부 (예: 3기, 홀로판타지, JP). 맨 앞이 대표 묶음
+ * @property {string[]} units    소속 유닛·기수·지부 (예: 3기, 홀로판타지, JP). 맨 앞이 대표 그룹
  * @property {string} emoji      이모지 (없으면 '')
  * @property {string[]} twitter  트위터(X) 계정 이름. 맨 앞이 대표 계정
  * @property {string[]} youtube  유튜브 채널. 핸들(`@usadapekora`)이나 채널 ID(`UC…`). 맨 앞이 대표 채널
  * @property {boolean} graduated 졸업한 멤버인지
- * @property {string} photo      프로필 사진 주소 (유튜브·트위터 그림, 서버가 채운다). 없으면 ''
+ * @property {string} photo      프로필 사진 주소 (유튜브·트위터 이미지, 서버가 채운다). 없으면 ''
  */
 
 /**
@@ -39,9 +39,9 @@ export const INCLUDE_GRADUATED_OPTION = {
 export const filterGraduated = (members, include) => (include ? members : members.filter((m) => !m.graduated));
 
 /**
- * 멤버 목록을 불러온다. 저장해 둔 목록이 있으면 먼저 넘기고 새로 받으면 다시 넘긴다 (onMembers가 두 번 불릴 수 있다).
- * 같은 페이지의 여러 기능이 불러도 서버 요청은 한 번만 간다 (server/gas.js).
- * 설정 화면에서 멤버 목록을 새로 받으면(`refreshMembers`, 다른 탭 포함) signal이 abort되기 전까지 새 목록으로 다시 부른다.
+ * 멤버 목록을 불러온다. 저장해 둔 목록이 있으면 먼저 넘기고 새로 받으면 다시 넘긴다 (onMembers가 두 번 호출될 수 있다).
+ * 같은 페이지의 여러 기능이 호출해도 서버 요청은 한 번만 간다 (server/gas.js).
+ * 설정 화면에서 멤버 목록을 새로 받으면(`refreshMembers`, 다른 탭 포함) signal이 abort되기 전까지 새 목록으로 다시 호출한다.
  * @param {(members: Member[]) => void} onMembers
  * @param {AbortSignal} signal 기능의 ctx.signal
  */

@@ -6,31 +6,31 @@ import { createKeyRouter } from '../../platform/ime-keys.js';
 import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../members/api.js';
 
 /**
- * 대화문 편집기. 화면 중앙의 대화상자로, Shadow DOM 안에 그린다. 두 단계로 나뉜다.
+ * 대화문 에디터. 화면 중앙의 대화상자로, Shadow DOM 안에 그린다. 두 단계로 나뉜다.
  *
- * 0단계(고르기, 본문에 대화문이 이미 있을 때만): 새로 만들지, 있는 대화문 중 하나를 고칠지 고른다 (choose()).
+ * 0단계(선택, 본문에 대화문이 이미 있을 때만): 새로 만들지, 있는 대화문 중 하나를 고칠지 고른다 (choose()).
  *   ↑↓·Tab으로 옮기고 Enter로 고른다. 숫자 키 1~9는 그 번째를 바로 고른다.
- * 1단계(멤버 고르기): 대화에 나올 멤버를 격자 피커(ui/picker)에서 차례로 고른다.
+ * 1단계(멤버 고르기): 대화에 나올 멤버를 그리드 피커(ui/picker)에서 차례로 고른다.
  *   피커는 고를 때마다 닫히지 않고 검색어만 비운다. 위치는 열 때 정한 자리에 두고, 칩이 늘어도 따라 움직이지 않는다.
  *   Esc로 피커를 닫고 Enter(`다음`)로 2단계로 간다.
  *   고른 순서가 2단계에서 순환하는 순서다. 칩의 ✕로 뺀다.
- * 2단계(대사 쓰기): 줄마다 [말하는 멤버 | 대사]. 고른 멤버 목록(칩)은 보이지 않는다 (멤버 칸의 이모지를 누르면 목록이 뜬다).
+ * 2단계(대사 쓰기): 줄마다 [말하는 멤버 | 대사]. 고른 멤버 목록(칩)은 보이지 않는다 (멤버 필드의 이모지를 누르면 목록이 뜬다).
  * - Shift+← / →: 그 줄의 멤버를 고른 멤버 목록에서 이전 / 다음으로 바꾼다 (끝에서 반대쪽 끝으로).
- *   ←→만 누르면 평소처럼 대사 칸의 커서가 움직인다
- * - Tab / Shift+Tab: 다음 / 이전 줄의 대사 칸으로 (처음·마지막 줄에서는 그대로)
- * - F3: 그 줄의 멤버 고르기 목록을 연다 (멤버 칸의 이모지를 누른 것과 같다)
+ *   ←→만 누르면 평소처럼 대사 필드의 커서가 움직인다
+ * - Tab / Shift+Tab: 다음 / 이전 줄의 대사 필드로 (처음·마지막 줄에서는 그대로)
+ * - F3: 그 줄의 멤버 선택 목록을 연다 (멤버 필드의 이모지를 누른 것과 같다)
  * - Enter: 아래에 새 줄. 말하는 멤버는 윗줄 멤버의 다음 차례다 (두 사람이면 번갈아)
  * - Shift+Enter: 대사 안에서 줄바꿈
  * - ↑↓: 대사의 첫 줄·끝 줄에서 위아래 줄로
  * - Backspace: 빈 대사에서 누르면 그 줄을 지운다
  * - Ctrl+Enter: 본문에 넣기
- * - 멤버 칸의 이모지를 누르면: 멤버 목록에서 이 줄의 멤버를 고른다 (↑↓·Enter·숫자, Esc로 닫기)
- * - 멤버 칸의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
+ * - 멤버 필드의 이모지를 누르면: 멤버 목록에서 이 줄의 멤버를 고른다 (↑↓·Enter·숫자, Esc로 닫기)
+ * - 멤버 필드의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
  *   Enter로 정하고 Esc로 그만둔다. 비우고 Enter면 멤버 이름으로 돌아간다. 그 줄의 멤버를 바꾸면 표기 이름도 풀린다.
  * 3단계(사진 올리기, 프로필 사진을 쓰고 올릴 사진이 있을 때만): 넣기를 누르면 같은 글에 아직 없는 멤버 사진을 멤버마다 한 장씩 올리며
  *   멤버마다 받는 중·올리는 중·완료·실패를 보인다. 다 올리면 사진을 넣은 대화문을 본문에 넣고 닫는다.
  *   실패하면 Enter·Ctrl+Enter(`다시 시도`)로 실패한 것만 다시 올리고, `이모지로 넣기`로 실패한 멤버는 이모지로 넣는다.
- *   Esc·`대사 고치기`는 올리기를 멈추고 2단계로 돌아간다. 이미 올린 사진은 편집기를 닫을 때까지 기억해 다시 넣을 때 쓴다.
+ *   Esc·`대사 고치기`는 올리기를 멈추고 2단계로 돌아간다. 이미 올린 사진은 에디터를 닫을 때까지 기억해 다시 넣을 때 쓴다.
  * 1·2단계는 Esc로 닫는다 (고친 것이 있으면 한 번 더 눌러야 닫힌다).
  *
  * @typedef {import('./dialogue.js').Line} Line
@@ -43,9 +43,9 @@ export class DialogueEditor {
    * @param {() => import('../members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버
    * @param {() => import('../members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
    * @param {(id: string) => string} opts.photoOf 멤버 아이디 → 프로필 사진 주소 (쓰지 않거나 없으면 ''). 있으면 이모지 대신 그린다
-   * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 그림 주소). 이 멤버들은 올리지 않는다
+   * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 이미지 주소). 이 멤버들은 올리지 않는다
    * @param {boolean} opts.photos 프로필 사진을 쓰는지 (단계 수 표시)
-   * @param {(lines: Line[]) => void} opts.onApply 넣을 줄 (사진을 쓰는 줄은 photo에 그림 주소)
+   * @param {(lines: Line[]) => void} opts.onApply 넣을 줄 (사진을 쓰는 줄은 photo에 이미지 주소)
    * @param {() => void} opts.onCancel
    */
   constructor({ getIndex, getMembers, photoOf, existingPhotos, photos, onApply, onCancel }) {
@@ -54,7 +54,7 @@ export class DialogueEditor {
     this.photoOf = photoOf;
     this.existingPhotos = existingPhotos;
     this.photos = photos;
-    /** 이번에 열어 둔 동안 올린 사진 (멤버 아이디 → 그림 주소) @type {Map<string, string>} */
+    /** 이번에 열어 둔 동안 올린 사진 (멤버 아이디 → 이미지 주소) @type {Map<string, string>} */
     this.uploaded = new Map();
     /** 3단계에서 넣을 줄 @type {Line[]} */
     this.pendingLines = [];
@@ -73,7 +73,7 @@ export class DialogueEditor {
     this.initial = '';
     /** Esc를 한 번 눌러 버릴지 묻는 중인지 */
     this.confirmDiscard = false;
-    /** 0단계에서 고르면 부를 함수 (index: 고른 대화문, 새로 만들면 -1) @type {((index: number) => void) | null} */
+    /** 0단계에서 고르면 호출할 함수 (index: 고른 대화문, 새로 만들면 -1) @type {((index: number) => void) | null} */
     this.onChoose = null;
 
     this.host = document.createElement('div');
@@ -154,7 +154,7 @@ export class DialogueEditor {
       const choice = /** @type {HTMLElement} */ (e.target).closest('.choice');
       if (choice) this.pickChoice(Number(choice.dataset.index));
     });
-    // 피커가 열린 채 칩을 누르면 포커스를 검색창에 그대로 둔다 (누른 칩은 다시 그려져 사라지므로 포커스가 갈 곳을 잃는다)
+    // 피커가 열린 채 칩을 누르면 포커스를 검색창에 그대로 둔다 (누른 칩은 리렌더해져 사라지므로 포커스가 갈 곳을 잃는다)
     this.chips.addEventListener('mousedown', (e) => {
       if (this.picker.mode === 'full' && /** @type {HTMLElement} */ (e.target).closest('.chip')) e.preventDefault();
     });
@@ -162,7 +162,7 @@ export class DialogueEditor {
       const chip = /** @type {HTMLElement} */ (e.target).closest('.chip');
       if (!chip || this.stage !== 'members') return;
       this.members.splice(Number(chip.dataset.index), 1);
-      // 칩 칸·피커의 스크롤은 그대로 둔다
+      // 칩 영역·피커의 스크롤은 그대로 둔다
       const scrollTop = this.membersBox.scrollTop;
       this.renderMembers();
       this.membersBox.scrollTop = scrollTop;
@@ -172,7 +172,7 @@ export class DialogueEditor {
       const target = /** @type {HTMLElement} */ (e.target);
       const row = /** @type {RowEl | null} */ (target.closest('.row'));
       if (!row) return;
-      // 멤버 칸의 이모지는 멤버 고르기, 이름은 이 줄의 표기 이름 고치기
+      // 멤버 필드의 이모지는 멤버 선택, 이름은 이 줄의 표기 이름 고치기
       if (target.closest('button.pick')) {
         if (this.menuRow === row) this.closeMenu(true);
         else this.openMenu(row);
@@ -223,7 +223,7 @@ export class DialogueEditor {
       },
     );
 
-    // 대사 칸에서 한글을 치다 바로 Enter·Tab을 누르면 조합 중인 키로 들어오므로 조합이 끝난 뒤 처리한다
+    // 대사 필드에서 한글을 치다 바로 Enter·Tab을 누르면 조합 중인 키로 들어오므로 조합이 끝난 뒤 처리한다
     /** @type {HTMLTextAreaElement | null} */
     this.keyTarget = null;
     this.keys = createKeyRouter({
@@ -269,7 +269,7 @@ export class DialogueEditor {
 
   /**
    * 0단계: 본문에 대화문이 이미 있을 때, 새로 만들지 있는 대화문을 고칠지 묻는다.
-   * 고르면 onChoose(index)를 부른다 (새로 만들기는 -1). 고친다면 부른 쪽이 open()으로 그 대화문을 연다.
+   * 고르면 onChoose(index)를 호출한다 (새로 만들기는 -1). 고친다면 호출한 쪽이 open()으로 그 대화문을 연다.
    * @param {{ label: string, detail: string }[]} dialogues 본문의 대화문 (본문 순서)
    * @param {(index: number) => void} onChoose
    */
@@ -375,7 +375,7 @@ export class DialogueEditor {
     this.members.push(speaker);
     if (!render) return;
     this.renderMembers();
-    // 멤버 칸은 높이가 정해져 있어(피커가 그 아래에 고정) 칩이 넘치면 안에서 스크롤된다. 새로 고른 칩과 `+ 멤버 추가`가 보이게 끝으로 내린다
+    // 멤버 영역은 높이가 정해져 있어(피커가 그 아래에 고정) 칩이 넘치면 안에서 스크롤된다. 새로 고른 칩과 `+ 멤버 추가`가 보이게 끝으로 내린다
     if (this.stage === 'members') this.membersBox.scrollTop = this.membersBox.scrollHeight;
   }
 
@@ -410,7 +410,7 @@ export class DialogueEditor {
 
   openPicker() {
     this.picker.close();
-    // 멤버 칸 아래에 띄운다. 고를 때마다 칩이 늘어 `+ 멤버 추가` 버튼이 밀려나도 피커는 그 자리에 둔다
+    // 멤버 영역 아래에 띄운다. 고를 때마다 칩이 늘어 `+ 멤버 추가` 버튼이 밀려나도 피커는 그 자리에 둔다
     this.picker.open('full', this.membersBox.getBoundingClientRect(), '');
     this.showCandidates('');
   }
@@ -428,7 +428,7 @@ export class DialogueEditor {
     else this.picker.setGroups(groupItems(index));
   }
 
-  /** 피커 후보를 다시 그리되 스크롤과 강조된 멤버는 그대로 둔다 (칩을 빼서 후보가 늘었을 때) */
+  /** 피커 후보를 리렌더하되 스크롤과 강조된 멤버는 그대로 둔다 (칩을 빼서 후보가 늘었을 때) */
   refreshCandidates() {
     const scrollTop = this.picker.body.scrollTop;
     const current = this.picker.active >= 0 ? this.picker.results[this.picker.active]?.item : null;
@@ -466,7 +466,7 @@ export class DialogueEditor {
   /**
    * after 뒤에 줄을 만든다 (after가 null이면 맨 앞)
    * @param {RowEl | null} after
-   * @param {boolean} focus 만든 줄의 대사 칸으로 옮겨 갈지
+   * @param {boolean} focus 만든 줄의 대사 필드로 옮겨 갈지
    * @param {Speaker} [speaker] 비우면 윗줄 멤버의 다음 차례
    * @param {string} [text]
    * @param {string} [label] 그 줄에만 보일 표기 이름
@@ -503,7 +503,7 @@ export class DialogueEditor {
     if (prev) focusText(prev, true);
   }
 
-  /** 멤버 그림: 프로필 사진(없으면 이모지) @param {Speaker} speaker */
+  /** 멤버 이미지: 프로필 사진(없으면 이모지) @param {Speaker} speaker */
   glyphOf(speaker) {
     return photoGlyph(this.photoOf(speaker.id), speaker.emoji);
   }
@@ -519,14 +519,14 @@ export class DialogueEditor {
     name.title = row.label ? `${speaker.name} (이 줄만 '${row.label}') · 눌러서 바꾸기 (F2)` : '이 줄의 표기 이름 바꾸기 (F2)';
   }
 
-  /** 줄의 표기 이름 칸을 연다 @param {RowEl} row */
+  /** 줄의 표기 이름 필드를 연다 @param {RowEl} row */
   startRename(row) {
     if (!row.speaker || row.querySelector('.name-input')) return;
     this.closeMenu(false);
     const speaker = row.speaker;
     const who = /** @type {HTMLElement} */ (row.querySelector('.who'));
     const nameButton = /** @type {HTMLElement} */ (row.querySelector('button.name'));
-    // 버튼 안의 입력칸은 누르거나 칠 수 없으므로 이름 버튼을 잠시 입력칸으로 바꾼다
+    // 버튼 안의 입력 필드는 누르거나 칠 수 없으므로 이름 버튼을 잠시 입력 필드로 바꾼다
     const input = document.createElement('input');
     input.className = 'name-input';
     input.value = displayName(row);
@@ -543,7 +543,7 @@ export class DialogueEditor {
     this.showHint(['이 줄에만 보일 이름', ['Enter', '정하기'], ['Esc', '그만두기'], `비우면 ${speaker.name}`]);
   }
 
-  /** 표기 이름 칸을 닫는다 @param {RowEl} row @param {HTMLInputElement} input @param {boolean} save 친 이름으로 정할지 */
+  /** 표기 이름 필드를 닫는다 @param {RowEl} row @param {HTMLInputElement} input @param {boolean} save 친 이름으로 정할지 */
   finishRename(row, input, save) {
     if (!input.isConnected || input.dataset.done) return;
     input.dataset.done = '1';
@@ -559,7 +559,7 @@ export class DialogueEditor {
     focusText(row, true);
   }
 
-  /** 줄의 멤버 고르기 목록을 이모지 아래에 연다 @param {RowEl} row */
+  /** 줄의 멤버 선택 목록을 이모지 아래에 연다 @param {RowEl} row */
   openMenu(row) {
     this.closeMenu(false);
     this.menuRow = row;
@@ -596,7 +596,7 @@ export class DialogueEditor {
     this.showHint([['↑↓', '옮기기'], ['Enter', '고르기'], ['1~9', '바로 고르기'], ['Esc', '닫기']]);
   }
 
-  /** 멤버 고르기 목록을 닫는다 @param {boolean} refocus 그 줄의 대사 칸으로 포커스를 돌려줄지 */
+  /** 멤버 선택 목록을 닫는다 @param {boolean} refocus 그 줄의 대사 필드로 포커스를 돌려줄지 */
   closeMenu(refocus) {
     const row = this.menuRow;
     if (!row) return;
@@ -619,7 +619,7 @@ export class DialogueEditor {
     this.closeMenu(true);
   }
 
-  /** 멤버 고르기 목록의 키 @param {KeyboardEvent} e */
+  /** 멤버 선택 목록의 키 @param {KeyboardEvent} e */
   handleMenuKey(e) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
     const items = /** @type {HTMLElement[]} */ (Array.from(this.menu.querySelectorAll('.menu-item')));
@@ -717,7 +717,7 @@ export class DialogueEditor {
         return item;
       }),
     );
-    // 숨겨진 대사 칸에 있던 포커스가 페이지로 빠지면 키(Esc 등)를 받지 못하므로 목록으로 옮긴다
+    // 숨겨진 대사 필드에 있던 포커스가 페이지로 빠지면 키(Esc 등)를 받지 못하므로 목록으로 옮긴다
     this.uploads.focus();
     this.runUploads();
   }
@@ -756,7 +756,7 @@ export class DialogueEditor {
           return true;
         } catch (e) {
           if (ctrl.signal.aborted) return false;
-          // 그림 올리기(아카커맨드)는 '1번째 이미지를 올리지 못했습니다 (…)'로 알린다. 한 장씩 올리므로 사유만 보인다
+          // 이미지 업로드(아카커맨드)는 '1번째 이미지를 올리지 못했습니다 (…)'로 알린다. 한 장씩 올리므로 오류 메시지만 보인다
           const msg = e instanceof Error ? e.message : String(e);
           this.setUploadState(item, 'fail', msg.match(/\((.+)\)$/)?.[1] ?? msg);
           return false;
@@ -826,7 +826,7 @@ export class DialogueEditor {
       else this.apply();
       return;
     }
-    if (target instanceof HTMLInputElement) return; // 표기 이름 칸의 다른 키는 그대로 둔다
+    if (target instanceof HTMLInputElement) return; // 표기 이름 필드의 다른 키는 그대로 둔다
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (target instanceof HTMLTextAreaElement) {
       if (e.key === 'F2' && !e.shiftKey) {
@@ -873,7 +873,7 @@ export class DialogueEditor {
     e.preventDefault();
   }
 
-  /** 대사 칸의 Enter·Tab·Esc. 처리했으면 true */
+  /** 대사 필드의 Enter·Tab·Esc. 처리했으면 true */
   handleTextKey(key, shift) {
     const ta = this.keyTarget;
     const row = /** @type {RowEl | null} */ (ta?.closest('.row'));
@@ -897,11 +897,11 @@ export class DialogueEditor {
     }
   }
 
-  /** 대사 칸의 ↑↓·Shift+←→·Backspace. 처리했으면 true @param {KeyboardEvent} e @param {HTMLTextAreaElement} ta */
+  /** 대사 필드의 ↑↓·Shift+←→·Backspace. 처리했으면 true @param {KeyboardEvent} e @param {HTMLTextAreaElement} ta */
   handleTextNav(e, ta) {
     if (e.isComposing || e.keyCode === 229) return false;
     const row = /** @type {RowEl} */ (ta.closest('.row'));
-    // Shift+←→는 글자를 고르지 않고 그 줄의 멤버를 바꾼다
+    // Shift+←→는 텍스트를 선택하지 않고 그 줄의 멤버를 바꾼다
     if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       this.cycleSpeaker(row, e.key === 'ArrowLeft');
       return true;
@@ -964,7 +964,7 @@ export class DialogueEditor {
   }
 
   /**
-   * 꼬리의 안내문. 글자, 또는 [키, 설명]·글자를 섞은 목록 (키는 키 모양으로 그린다. `Ctrl+Enter`처럼 +로 이은 키는 나눠 그린다)
+   * 꼬리의 안내문. 문자열, 또는 [키, 설명]·문자열을 섞은 목록 (키는 키 모양으로 그린다. `Ctrl+Enter`처럼 +로 이은 키는 나눠 그린다)
    * @param {string | (string | [string, string])[]} parts @param {boolean} [warn]
    */
   showHint(parts, warn = false) {
@@ -1038,7 +1038,7 @@ const displayName = (row) => row.label || row.speaker?.name || '';
 /** @param {RowEl} row @returns {HTMLTextAreaElement} */
 const textOf = (row) => row.querySelector('.say');
 
-/** 줄의 대사 칸으로 포커스를 옮긴다 @param {RowEl} row @param {boolean} [toEnd] 커서를 끝에 둘지 */
+/** 줄의 대사 필드로 포커스를 옮긴다 @param {RowEl} row @param {boolean} [toEnd] 커서를 끝에 둘지 */
 function focusText(row, toEnd = false) {
   const ta = textOf(row);
   ta.focus({ preventScroll: true });
@@ -1046,7 +1046,7 @@ function focusText(row, toEnd = false) {
   row.scrollIntoView({ block: 'nearest' });
 }
 
-/** 대사 칸 높이를 글 줄 수에 맞춘다 @param {HTMLTextAreaElement} ta */
+/** 대사 필드 높이를 글 줄 수에 맞춘다 @param {HTMLTextAreaElement} ta */
 function fitHeight(ta) {
   ta.style.height = 'auto';
   ta.style.height = `${ta.scrollHeight}px`;

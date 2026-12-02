@@ -2,18 +2,18 @@
  * 리소스 `exchange`: 한국수출입은행 현재환율(매매 기준율). 환율 명령어(/cc)가 쓴다.
  *
  * 인증키는 코드에 두지 않고 스크립트 속성 `CURRENCY_API_KEY`에 둔다
- * (Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성).
- * 처음 한 번 편집기에서 checkExchangeRates()를 실행해 외부 요청 권한을 허용한다.
+ * (Apps Script 에디터 → 프로젝트 설정 → 스크립트 속성).
+ * 처음 한 번 에디터에서 checkExchangeRates()를 실행해 외부 요청 권한을 허용한다.
  *
- * 수출입은행 API는 하루 1000번 제한이 있다. 웹 앱은 누구나 부를 수 있으므로, API를 부를지는
+ * 수출입은행 API는 하루 1000번 제한이 있다. 웹 앱은 누구나 호출할 수 있으므로, API를 호출할지는
  * 요청 형태(매개변수·서버 캐시)와 상관없이 여기서 정한다. 받은 환율과 마지막으로 물은 시각은
- * 스크립트 속성 `EXCHANGE_STATE`에 두고, 아래 경우에만 API를 부른다.
+ * 스크립트 속성 `EXCHANGE_STATE`에 두고, 아래 경우에만 API를 호출한다.
  *   - 저장한 환율이 없을 때: 오늘부터 하루씩 거슬러 올라가며 환율이 있는 날을 찾는다 (처음 한 번)
  *   - 저장한 환율이 오늘 것이 아니고, 평일 11시(KST) 이후이고, 마지막으로 물은 지 30분이 지났을 때: 오늘 날짜만 묻는다
  *     (API는 영업일 11시쯤 그날 환율을 올리고, 주말·공휴일·11시 전에는 빈 배열을 돌려준다)
  * 그 밖에는 저장한 환율(가장 가까운 이전 영업일)을 돌려준다. API가 실패해도 마찬가지다.
- * 동시에 들어온 요청이 함께 API를 부르지 않게 LockService로 막는다.
- * 그래서 평일 1~2번, 주말 0번, 공휴일 최대 26번(11시~24시 30분마다)만 부른다.
+ * 동시에 들어온 요청이 함께 API를 호출하지 않게 LockService로 막는다.
+ * 그래서 평일 1~2번, 주말 0번, 공휴일 최대 26번(11시~24시 30분마다)만 호출한다.
  *
  * data: { date: 'YYYY-MM-DD', rates: { JPY: 9.4512, USD: 1393.5, … } }  — 1단위당 원
  */
@@ -40,7 +40,7 @@ const EXCHANGE_RESULT_ERRORS = {
 };
 
 /**
- * 환율을 받아 로그로 보인다. 편집기에서 직접 실행한다.
+ * 환율을 받아 로그로 보인다. 에디터에서 직접 실행한다.
  * 처음 실행하면 외부 요청(UrlFetchApp) 권한을 묻는다. 이 권한을 한 번 허용해야 웹 앱에서도 환율을 받을 수 있다.
  */
 function checkExchangeRates() {
@@ -55,7 +55,7 @@ function readExchangeRates_() {
   let state = loadExchangeState_();
   if (!shouldFetchExchange_(state, now)) return state.result;
 
-  // 동시에 들어온 요청은 한 곳만 API를 부른다. 기다리다 못 받으면 저장한 환율을 준다
+  // 동시에 들어온 요청은 한 곳만 API를 호출한다. 기다리다 못 받으면 저장한 환율을 준다
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(EXCHANGE_LOCK_WAIT_MS)) {
     if (state.result) return state.result;
@@ -91,7 +91,7 @@ function readExchangeRates_() {
 
 /** API를 불러야 하는지 */
 function shouldFetchExchange_(state, now) {
-  // 받은 적이 없으면 시각만 지킨다 (인증키 오류 등으로 계속 실패할 때 API를 몰아서 부르지 않게)
+  // 받은 적이 없으면 시각만 지킨다 (인증키 오류 등으로 계속 실패할 때 API를 몰아서 호출하지 않게)
   if (!state.result) return now.getTime() - state.checkedAt >= EXCHANGE_RETRY_MS;
   if (state.result.date === exchangeDateText_(now)) return false; // 오늘 환율을 이미 받았다
   const day = Number(Utilities.formatDate(now, 'Asia/Seoul', 'u')); // 1=월 … 7=일

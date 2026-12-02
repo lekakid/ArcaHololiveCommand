@@ -10,7 +10,7 @@
 # 3. 배포 주소로 ?resource=<이름>을 받아 ok인지 확인 (--no-check로 건너뜀)
 #
 # 배포 ID는 src/server/gas.js의 API_EXEC_URL에서 읽는다 (주소를 한 곳에만 두기 위해).
-# 원격 편집기에서 직접 고친 내용이 있으면 push가 덮어쓰므로 먼저 `pnpm gas:pull`로 받는다.
+# 원격 에디터에서 직접 고친 내용이 있으면 push가 덮어쓰므로 먼저 `pnpm gas:pull`로 받는다.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

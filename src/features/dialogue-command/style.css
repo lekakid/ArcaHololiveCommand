@@ -1,4 +1,4 @@
-/* 대화문 편집기. Shadow DOM 안에 들어가므로 사이트 CSS와 섞이지 않는다 */
+/* 대화문 에디터. Shadow DOM 안에 들어가므로 사이트 CSS와 섞이지 않는다 */
 /* 색 변수·all: initial·color-scheme은 arca-command-client의 THEME_CSS가 앞에 붙는다 */
 .backdrop {
   position: fixed;
@@ -147,7 +147,7 @@ button {
   margin-left: auto;
 }
 
-/* ── 0단계: 본문에 대화문이 있을 때 새로 만들지 고칠지 고르기 ── */
+/* ── 0단계: 본문에 대화문이 있을 때 새로 만들지 고칠지 선택 ── */
 
 .choices {
   flex: 1;
@@ -190,7 +190,7 @@ button {
   text-overflow: ellipsis;
 }
 
-/* ── 멤버 목록 (1단계: 고르기, 2단계: 순환 순서 표시) ── */
+/* ── 멤버 목록 (1단계: 선택, 2단계: 순환 순서 표시) ── */
 
 .members {
   flex: none;
@@ -201,7 +201,7 @@ button {
   padding: 12px;
 }
 
-/* 높이를 정해 두고 넘치면 안에서 스크롤한다. 피커가 이 칸 아래에 고정되어 칩이 늘어도 가리지 않게 하기 위해서다 */
+/* 높이를 정해 두고 넘치면 안에서 스크롤한다. 피커가 이 영역 아래에 고정되어 칩이 늘어도 가리지 않게 하기 위해서다 */
 .dialog[data-stage='members'] .members {
   box-sizing: border-box;
   height: 132px;
@@ -283,7 +283,7 @@ button.chip:focus-visible {
 
 .who {
   flex: none;
-  box-sizing: border-box; /* 버튼과 표기 이름 칸(span)의 크기를 같게 */
+  box-sizing: border-box; /* 버튼과 표기 이름 필드(span)의 크기를 같게 */
   width: 84px;
   display: flex;
   flex-direction: column;
@@ -295,7 +295,7 @@ button.chip:focus-visible {
   background: none;
 }
 
-/* 멤버 칸: 이모지(누르면 멤버 고르기) + 이름(누르면 이 줄의 표기 이름 고치기) */
+/* 멤버 필드: 이모지(누르면 멤버 선택) + 이름(누르면 이 줄의 표기 이름 고치기) */
 .who button {
   max-width: 100%;
   padding: 1px 4px;
@@ -326,7 +326,7 @@ button.chip:focus-visible {
   height: 1em;
 }
 
-/* 프로필 사진 (photo.js): 글자 크기(1em)를 따르는 동그란 그림 */
+/* 프로필 사진 (photo.js): 글자 크기(1em)를 따르는 동그란 이미지 */
 .photo {
   display: inline-block;
   width: 1em;
@@ -410,7 +410,7 @@ button.chip:focus-visible {
   border-color: var(--aha-active);
 }
 
-/* ── 줄의 멤버 고르기 목록 ── */
+/* ── 줄의 멤버 선택 목록 ── */
 
 /* 대화상자 밖(backdrop 바로 아래)에 띄우므로 글꼴·색을 따로 정한다 (:host가 all: initial) */
 .menu {
