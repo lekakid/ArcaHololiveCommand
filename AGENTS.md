@@ -36,7 +36,6 @@
 1. 기능을 추가·변경·제거했으면 **같은 작업 안에서 `FEATURE.md`를 갱신**한다.
 2. 커밋한다. **커밋 직전마다** `git branch --show-current`로 기능 브랜치 위인지 확인한다.
    - 결과가 비어 있으면(detached HEAD) 또는 `main`이면 커밋하지 않는다. 수정 사항은 `git switch -c <기능 브랜치>`로 새 브랜치에 옮긴 뒤 커밋한다.
-   - 이미 detached HEAD에 커밋했다면 다른 곳으로 switch하기 전에 `git branch <기능 브랜치> HEAD`로 커밋을 브랜치에 붙잡고 사용자에게 알린다.
 3. 에이전트가 띄운 테스트 서버를 `pnpm dev:test:stop`으로 내린다.
 4. 사용자가 거들어야 하는 경우가 아니면 테스트 브라우저를 `pnpm browser:stop`으로 닫는다.
 
