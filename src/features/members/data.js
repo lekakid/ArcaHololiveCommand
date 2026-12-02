@@ -83,7 +83,7 @@ const MEMBER_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PHOTO_RE = /^https:\/\/(?:yt3\.googleusercontent\.com|pbs\.twimg\.com)\/[^\s"'<>]+$/;
 
 /** 서버 응답에서 형식이 맞는 항목만 남긴다. @returns {Member[]} */
-function sanitize(items) {
+export function sanitize(items) {
   if (!Array.isArray(items)) throw new Error('members 응답이 배열이 아니다');
   const str = (v) => (typeof v === 'string' ? v : '');
   const list = (v) => (Array.isArray(v) ? v.filter((a) => str(a)) : []);

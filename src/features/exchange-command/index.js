@@ -114,7 +114,7 @@ export default {
  * @param {'result' | 'paren' | 'arrow'} format 쓰거나 복사할 텍스트의 형식 (세부 설정)
  * @returns {Calculation}
  */
-function calculate(args, rate, format) {
+export function calculate(args, rate, format) {
   if (!args) return baseRates(rate);
   const amount = parseAmount(args);
   if (!amount) return { hint: `'${args}'을(를) 금액으로 읽지 못했습니다` };
@@ -138,7 +138,7 @@ function calculate(args, rate, format) {
  * 금액 없이 `/cc`만 쳤을 때: 100원·100엔 기준 현재 환율. 소수 둘째 자리까지 보이고, 쓰거나 복사하는 텍스트도 `100엔 = 842.95원` 그대로다
  * @param {Rate | null} rate @returns {Calculation}
  */
-function baseRates(rate) {
+export function baseRates(rate) {
   if (!rate) return { hint: '환율을 아직 받지 못했습니다. 잠시 뒤 다시 입력하세요' };
   const fmt = (n) => new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   const detail = `${rate.date} 기준 · 금액을 넣으면 계산 (예: 1500원)`;
@@ -152,7 +152,7 @@ function baseRates(rate) {
 }
 
 /** 서버 응답 검사 @returns {Rate} */
-function sanitize(data) {
+export function sanitize(data) {
   const jpy = Number(data?.rates?.JPY);
   if (!(jpy > 0)) throw new Error('엔화 환율이 없다');
   return { date: String(data.date ?? ''), jpy };

@@ -73,6 +73,7 @@ main은 client·settings·features를 쓴다
 | 주요 명령 | 역할 |
 | --- | --- |
 | `pnpm dev` / `build` / `build:debug` | 사용자 개발 서버(3210) / 배포 빌드 / 디버그 빌드 |
+| `pnpm test` / `test:watch` | 유닛 테스트(Vitest) 한 번 실행 / 감시 실행 |
 | `pnpm dev:test` / `dev:test:stop` | 자동화 테스트용 개발 서버(3201+) 시작 / 종료 |
 | `pnpm browser:install` / `check` / `test` / `stop` | 테스트 브라우저 설치 / 로그·오류 확인 / 기능 테스트 / 종료 |
 | `pnpm gas:pull` / `gas:deploy` | Apps Script 원격 받기 / 동시 작업 확인 후 `/exec` 재배포 |
@@ -80,6 +81,9 @@ main은 client·settings·features를 쓴다
 ## 테스트 선택 기준 및 사이트 보호
 
 - **검증 기준**: 기능·명령어·연결 순서를 수정했으면 `pnpm dev:test`를 띄운 뒤 `pnpm browser:test` (`basic`·`scenarios`)를 Chrome·Firefox 두 브라우저(`--firefox`)로 돌린다. 단순 로드·오류 확인은 `pnpm browser:check`를 쓴다.
+- **유닛 테스트**: `src/` 코드를 고쳤으면 `pnpm test`를 돌린다. 테스트는 대상 옆에 `<파일>.test.js`로 두고, 검색·계산·파싱처럼 브라우저 없이 확인할 수 있는 로직을 고치거나 추가하면 테스트도 함께 고친다.
+  - `$`(GM API)는 `tools/test/gm-mock.js`로 바뀐다(`resetGM()`로 비우고, `setXhrHandler`로 응답을 정하고, `emitRemoteChange`로 다른 탭의 변경을 흉내 낸다). DOM이 필요하면 파일 맨 위에 `// @vitest-environment happy-dom`을 적는다.
+  - `client.js`를 가져오는 파일은 `vi.mock('…/client.js')`로 막는다. happy-dom은 중첩 표의 `rows`·`cells`를 브라우저와 다르게 세므로 그런 경우는 브라우저 테스트로 확인한다.
 - **테스트 작성 규약**: 브라우저 연결은 반드시 `withBrowser`를 쓰고(`connect()` 직접 호출 금지), 탭은 `openPage`·`releasePage`, 다이얼로그는 `handleDialogs`를 사용한다. 명령어 입력 테스트는 `page.keyboard.type`으로 `/`를 친다.
 - **사이트 보호 불변 규칙**:
   - 아카라이브에 글·댓글·추천 등 **사이트에 남는 쓰기 동작을 절대 하지 않는다**(`withBrowser`의 `guardSiteWrites`가 비-읽기 요청 차단).
