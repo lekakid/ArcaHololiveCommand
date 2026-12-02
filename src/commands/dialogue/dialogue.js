@@ -163,7 +163,7 @@ export function parseDialogue(table) {
  * 이름이 같은 멤버가 하나뿐일 때 그 멤버로 본다. 찾으면 이모지를 지금 것으로 바꾸고 아이디를 채운다. 못 찾으면 그대로 둔다.
  * 이름은 대화문에 적힌 그대로 둔다: 에디터에서 바꾼 표기 이름일 수 있기 때문이다.
  * @param {Line[]} lines
- * @param {import('../members/api.js').Member[]} members
+ * @param {import('../../common/members/api.js').Member[]} members
  * @returns {Line[]}
  */
 export function matchMembers(lines, members) {

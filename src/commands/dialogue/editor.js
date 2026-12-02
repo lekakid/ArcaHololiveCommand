@@ -3,7 +3,7 @@ import { THEME_CSS } from 'arca-command-client';
 import { client } from '../../client.js';
 import { stopKeyLeaks } from '../../platform/dom.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
-import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../members/api.js';
+import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../../common/members/api.js';
 
 /**
  * 대화문 에디터. 화면 중앙의 대화상자로, Shadow DOM 안에 그린다. 두 단계로 나뉜다.
@@ -40,11 +40,11 @@ import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '.
 export class DialogueEditor {
   /**
    * @param {object} opts
-   * @param {() => import('../members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버
-   * @param {() => import('../members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
+   * @param {() => import('../../common/members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버
+   * @param {() => import('../../common/members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
    * @param {(id: string) => string} opts.photoOf 멤버 아이디 → 프로필 사진 주소 (쓰지 않거나 없으면 ''). 있으면 이모지 대신 그린다
    * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 이미지 주소). 이 멤버들은 올리지 않는다
-   * @param {boolean} opts.photos 프로필 사진을 쓰는지 (단계 수 표시)
+   * @param {() => boolean} opts.photos 프로필 사진을 쓰는지 (단계 수 표시). 세부 설정이라 열 때마다 바뀔 수 있다
    * @param {(lines: Line[]) => void} opts.onApply 넣을 줄 (사진을 쓰는 줄은 photo에 이미지 주소)
    * @param {() => void} opts.onCancel
    */
@@ -672,7 +672,7 @@ export class DialogueEditor {
 
   /** 단계 수 (프로필 사진을 쓰면 사진 올리기까지 3단계) */
   stepCount() {
-    return this.photos ? 3 : 2;
+    return this.photos() ? 3 : 2;
   }
 
   /** 넣을 줄 가운데 사진을 올려야 하는 멤버 (같은 글에 있거나 이미 올린 멤버는 빼고, 처음 나온 줄 순서로) @returns {Line[]} */

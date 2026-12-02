@@ -4,7 +4,7 @@ import { log, error } from '../../platform/log.js';
 import { SAMPLE_MEMBERS } from './sample.js';
 
 /**
- * 멤버 목록 (서버 리소스 `members`, gas/members.js). 이모지·트위터 등 멤버를 다루는 기능이 함께 쓴다.
+ * 멤버 목록 (서버 리소스 `members`, gas/members.js). 이모지·트위터 등 멤버를 다루는 명령어가 함께 쓴다.
  *
  * @typedef {object} Member
  * @property {string} id         바뀌지 않는 아이디 (예: usada-pekora). 이름이 바뀌어도 멤버를 찾을 때 쓴다. 서버가 채우지만 형식이 틀리면 ''
@@ -20,8 +20,8 @@ import { SAMPLE_MEMBERS } from './sample.js';
  */
 
 /**
- * 멤버를 다루는 기능이 함께 쓰는 세부 설정: 졸업 멤버를 후보에 넣을지. 기능의 `options`에 넣고 `filterGraduated`로 거른다.
- * @type {import('../index.js').FeatureOption}
+ * 멤버를 다루는 명령어가 함께 쓰는 세부 설정: 졸업 멤버를 후보에 넣을지. 명령어의 `options`에 넣고 `filterGraduated`로 거른다.
+ * @type {import('arca-command-client').OptionDef}
  */
 export const INCLUDE_GRADUATED_OPTION = {
   key: 'includeGraduated',
@@ -40,10 +40,10 @@ export const filterGraduated = (members, include) => (include ? members : member
 
 /**
  * 멤버 목록을 불러온다. 저장해 둔 목록이 있으면 먼저 넘기고 새로 받으면 다시 넘긴다 (onMembers가 두 번 호출될 수 있다).
- * 같은 페이지의 여러 기능이 호출해도 서버 요청은 한 번만 간다 (server/gas.js).
+ * 같은 페이지의 여러 명령어가 호출해도 서버 요청은 한 번만 간다 (server/gas.js).
  * 설정 화면에서 멤버 목록을 새로 받으면(`refreshMembers`, 다른 탭 포함) signal이 abort되기 전까지 새 목록으로 다시 호출한다.
  * @param {(members: Member[]) => void} onMembers
- * @param {AbortSignal} signal 기능의 ctx.signal
+ * @param {AbortSignal} signal 명령어를 등록한 signal
  */
 export function loadMembers(onMembers, signal) {
   if (!isApiConfigured()) {

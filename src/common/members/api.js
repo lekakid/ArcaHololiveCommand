@@ -1,6 +1,6 @@
 /**
- * 멤버 기능(features/members)이 다른 기능에 공개하는 입구.
- * 기능 정의에 `requires: ['members']`를 적은 기능만, 이 파일만 import한다.
+ * 멤버 정보(common/members)가 명령어에 공개하는 입구.
+ * 명령어는 이 폴더에서 이 파일만 import한다.
  *
  * @typedef {import('./data.js').Member} Member
  * @typedef {import('./search.js').IndexedItem} IndexedItem

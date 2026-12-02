@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // 아카커맨드 클라이언트는 이 테스트에서 쓰지 않는다
-vi.mock('../../client.js', () => ({ client: {}, PAGE: {} }));
+vi.mock('../client.js', () => ({ client: {}, PAGE: {} }));
 
-const { calculate, baseRates, sanitize } = await import('./index.js');
+const { calculate, baseRates, sanitize } = await import('./exchange.js');
 
 const rate = { date: '2026-12-01', jpy: 9.3 };
 

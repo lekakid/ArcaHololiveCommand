@@ -2,28 +2,35 @@
 
 구현이 끝난 기능을 정리한다. 기능을 추가·변경·제거할 때 함께 갱신한다 (규칙은 저장소 루트의 [AGENTS.md](AGENTS.md) 참고).
 
-각 기능은 아래 형식으로 적는다.
+명령어는 아래 형식으로 적는다. 공통 설정 섹션은 제목 괄호에 `공통 설정`과 섹션 id를 적는다.
 
 ```markdown
-### 기능 이름 (`기능-id`)
+### 기능 이름 (`/<name>`)
 - 동작: 무엇을 하는지 한두 줄
-- 적용 위치: 페이지 종류(list / article / write / edit)와 대상 요소
+- 적용 위치: 쓸 수 있는 곳(places)과 대상 요소
 - 기본값: 켜짐 / 꺼짐
-- 관련 파일: src/features/<기능-id>/
+- 관련 파일: src/commands/<이름>.js
 - 추가일: YYYY-MM-DD
 ```
 
+## 설정
+
+- 아카커맨드의 설정 화면(`/settings`, Tampermonkey 메뉴의 `설정`)에 이 스크립트 탭이 하나 있다. 화면은 아카커맨드가 그리고, 값은 arca-command-client가 이 스크립트의 GM 저장소에 저장한다(`createClient`의 `storage`).
+- 왼쪽 목록: 맨 위 `공통 설정`(아래 `멤버 정보` 섹션), 그 아래 명령어를 등록한 순서(이모지 입력·트위터 링크·유튜브 링크·엔화 환율·대화문 입력). 항목 이름은 명령어의 `title`(예: `트위터 링크 (/tw, /x, /트위터)`)이고, 목록에서는 끝의 괄호를 떼어 `트위터 링크`로 보인다. 상세 화면에는 `title` 전체와 그 옆에 `/tw`가 보이고, 설명은 명령어의 `description`이다.
+- 명령어마다 `사용` 켜기/끄기와 세부 설정이 있다. 꺼진 명령어는 아카커맨드가 명령어 팔레트·입력 필드 목록에서 뺀다. 세부 설정은 바꾸는 즉시 다음 입력부터 반영된다(다시 등록하거나 새로 고치지 않는다).
+- 저장 키: 명령어는 `name`(`e`·`tw`·`yt`·`cc`·`d`), 공통 설정은 `common:<섹션 id>`. 기본값과 다른 것만 저장한다. `이 스크립트 모두 기본값으로`는 모두 지운다. 다른 탭에서 바꾼 값은 그 탭을 새로 고치기 전까지 따라가지 않는다. 0.1.0까지의 `settings:enabled`·`settings:options` 값은 옮기지 않는다.
+
 ## 기능
 
-### 멤버 정보 (`members`, 의존 모듈)
-- 동작: 이모지·트위터·유튜브·대화문 명령어가 함께 쓰는 멤버 목록(스프레드시트 `members` 시트)을 받아 저장해 두고, 검색·프로필 사진·멤버 피커·계정 링크 명령어를 그 기능들에 준다. 스스로 켜고 끄지 않고, 쓰는 기능이 켜져 있으면 쓰인다.
+### 멤버 정보 (공통 설정 `members`)
+- 동작: `/e`·`/tw`·`/yt`·`/d` 명령어가 함께 쓰는 멤버 목록(스프레드시트 `members` 시트)을 받아 저장해 두고, 검색·프로필 사진·멤버 피커·계정 링크 명령어를 `api.js`로 그 명령어들에 준다. 켜고 끄지 않는다.
   - 설정 화면 왼쪽 목록 맨 위의 `공통 설정`에 섹션으로 있다. `멤버 목록 새로 받기`로 저장해 둔 멤버 목록(배포 빌드는 6시간 동안 다시 받지 않음)과 서버 캐시를 건너뛰고 스프레드시트에서 바로 새로 받는다. 결과는 받은 인원 수(또는 오류)로 안내 글에 보인다. 멤버를 쓰는 명령어는 새로 고침 없이 새 목록을 쓰고, 열려 있는 다른 탭에도 반영된다. 받지 못하면 저장해 둔 목록을 그대로 둔다.
-- 적용 위치: 모든 페이지 (쓰는 기능이 실행되는 곳)
+- 적용 위치: 모든 페이지 (쓰는 명령어가 멤버 목록을 부를 때)
 - 기본값: 늘 켜짐 (끌 수 없음)
-- 관련 파일: src/features/members/, src/server/gas.js, gas/members.js
+- 관련 파일: src/common/members/, src/client.js(`common`), src/server/gas.js, gas/members.js
 - 추가일: 2026-12-01
 
-### 이모지 입력 (`emoji-command`)
+### 이모지 입력 (`/e`)
 - 동작: 글쓰기 본문이나 댓글창에 `/e`를 쳐서 스프레드시트에 등록한 유니코드 이모지를 넣는다.
   - `/e 키워드`: 치는 동안 커서 아래에 후보가 목록(한 줄에 이모지·이름)으로 바로 뜬다. 영어 이름·별명·유닛으로 맞았으면 그 값이 칩으로 붙고, 맞은 글자는 강조된다. 7줄까지 보이고 나머지는 스크롤한다. Enter는 첫 후보를 넣고, Tab·Shift+Tab·↑↓로 후보를 고른 뒤 Enter로 넣는다(끝에서 반대쪽 끝으로 순환). ←→는 에디터 커서를 움직인다. Esc는 닫는다.
   - `/e` + Enter: 검색창과 8열 그리드 피커를 연다. 칸마다 이모지 아래에 멤버 이름이 작게 붙고(낱말 단위로 두 줄까지, 넘치면 말줄임), 마우스를 올리거나 고른 칸의 전체 이름은 상태 표시줄에 보인다. 검색어가 없으면 기수·유닛 제목(각 멤버의 첫 번째 유닛, 시트 순서)으로 그룹을 나눠 보이고, 여러 그룹에 속한 멤버(예: 1기 + GAMERS)는 그룹마다 나온다. 검색 중에는 제목 없이 점수순. 검색창에서도 Tab으로 후보로 옮기고 방향키(위아래는 같은 열 유지)로 움직여 Enter로 넣는다. Esc로 닫으면 커서가 원래 자리로 돌아간다.
@@ -38,17 +45,17 @@
   - 멤버 사진: 시트의 `사진` 열은 프로필 사진 주소다(트위터·유튜브 명령어·명령어 팔레트·대화문 명령어가 쓴다). 빈 칸은 서버가 목록을 읽을 때 대표 유튜브 채널 페이지의 사진(`og:image`)을, 없으면 대표 트위터 계정의 사진(`api.fxtwitter.com`, 정지 계정의 기본 사진은 뺀다)을 찾아 `176px` 주소로 적는다. 요청은 8개씩 나눠 보내고, 계정에 사진이 없다고 답한 줄은 6시간 동안 다시 찾지 않으며, 요청이 거절된 줄(429 등)은 다음 요청에서 다시 찾는다. 열이 없으면 오른쪽 끝에 만든다. 멤버가 사진을 바꿨으면 칸을 비우거나 Apps Script 에디터에서 `refreshMemberPhotos()`를 실행한다. 유튜브(`yt3.googleusercontent.com`)·트위터(`pbs.twimg.com`) 주소만 받는다.
 - 적용 위치: write / edit의 FroalaEditor 본문(`.fr-element`), article의 댓글·답글 입력 필드(`textarea.reply-form-textarea`)
 - 기본값: 켜짐
-- 관련 파일: src/features/emoji-command/, src/features/members/(candidates.js: 멤버 후보), src/server/gas.js, 아카커맨드의 src/command/field/·src/command/ui/picker/·src/command/ui/twemoji.js, gas/members.js
+- 관련 파일: src/commands/emoji.js, src/common/members/(candidates.js: 멤버 후보), src/server/gas.js, 아카커맨드의 src/command/field/·src/command/ui/picker/·src/command/ui/twemoji.js, gas/members.js
 - 추가일: 2026-11-26
 
-### 프로필 사진 그리기 (기능이 아닌 공용 동작)
+### 프로필 사진 그리기 (명령어가 아닌 공용 동작)
 - 동작: 이모지 명령어를 뺀 멤버 화면(트위터·유튜브 명령어의 후보 목록·그리드 피커·서브 계정 목록, 명령어 팔레트의 `/tw`·`/yt` 후보, 대화문 에디터)은 멤버 이미지를 이모지 대신 동그란 프로필 사진(시트 `사진` 열)으로 그린다. 사진이 없거나 받기 전·받지 못한 멤버는 이모지(twemoji)로 그린다.
   - 사이트 CSP가 외부·data:·blob: 이미지를 막으므로 `<img>` 대신 GM_xmlhttpRequest로 받아 canvas에 그린다(`yt3.googleusercontent.com`·`pbs.twimg.com`).
   - 받은 사진은 96×96 JPEG(5~7KB)로 줄여 arca.live의 localStorage(`ArcaHololiveCommand:photo:<주소>` 키)에 저장해 다음부터 받지 않고 그린다. 사진이 바뀌면 주소도 바뀌므로, 저장한 사진은 오래 쓰지 않은 것부터 200장까지만 남긴다. 같은 페이지에서 한 번 그린 사진은 바로 그린다.
-- 관련 파일: src/features/members/photo.js, src/features/members/photo-glyph.js, src/features/members/candidates.js(후보에는 사진 주소만 넣고, 명령어의 picture가 사진을 준다), src/features/members/picker.js, src/ui/picker/picker.js(엔진 피커의 복사본), src/ui/twemoji.js, 아카커맨드의 src/command/ui/picture.js(엔진이 받은 사진을 그린다)·src/command/ui/picker/picker.js·src/command/palette/palette.js
+- 관련 파일: src/common/members/photo.js, src/common/members/photo-glyph.js, src/common/members/candidates.js(후보에는 사진 주소만 넣고, 명령어의 picture가 사진을 준다), src/common/members/picker.js, src/ui/picker/picker.js(엔진 피커의 복사본), src/ui/twemoji.js, 아카커맨드의 src/command/ui/picture.js(엔진이 받은 사진을 그린다)·src/command/ui/picker/picker.js·src/command/palette/palette.js
 - 추가일: 2026-11-29
 
-### 트위터 링크 (`twitter-command`)
+### 트위터 링크 (`/tw`)
 - 동작: `/tw 이름·기수·별명`(`/x`·`/트위터`도 같다)으로 멤버의 트위터(X) 계정을 열거나 글에 넣는다. 검색은 이모지 명령어와 같다(이름·영어 이름·별명·유닛, 초성·두문자). 트위터가 등록된 멤버만 후보에 나온다.
   - 받는 것: `검색어 [이름 | 기수 | 별명]`
   - 명령어 팔레트: `/tw 페코`를 치면 후보(프로필 사진·이름·`@계정`)가 나오고, 고른 뒤 Enter로 `https://x.com/<계정>`을 새 탭으로 연다. `/tw 3기`처럼 기수로 치면 그 기수 멤버가 후보로 나온다.
@@ -59,10 +66,10 @@
   - 서브 계정: 시트의 `트위터` 칸에 계정을 여럿 적으면(맨 앞이 본계정) 후보에 `@본계정 +1`처럼 표시되고, 그 멤버를 고르면 계정 목록(본계정·서브 계정)이 한 번 더 나와 어느 계정으로 할지 고른다. 명령어 팔레트·본문·댓글창 모두 같다. 계정 목록에서 Esc는 멤버 후보로 돌아가고, 텍스트를 고쳐도 멤버 후보로 돌아간다. 멤버 후보에서 Ctrl+Enter는 본계정을 연다.
 - 적용 위치: 명령어 팔레트는 모든 페이지. 입력 필드는 write / edit의 본문(`.fr-element`), article의 댓글·답글 입력 필드
 - 기본값: 켜짐
-- 관련 파일: src/features/twitter-command/, src/features/members/link-command.js, src/features/members/, gas/members.js
+- 관련 파일: src/commands/twitter.js, src/common/members/link-command.js, src/common/members/, gas/members.js
 - 추가일: 2026-11-27
 
-### 유튜브 링크 (`youtube-command`)
+### 유튜브 링크 (`/yt`)
 - 동작: `/yt 이름·기수·별명`(`/유튜브`도 같다)으로 멤버의 유튜브 채널을 열거나 글에 넣는다. 트위터 명령어와 같은 방식이며, 유튜브가 등록된 멤버만 후보에 나온다.
   - 명령어 팔레트: `/yt 페코`를 치면 후보(프로필 사진·이름·`@핸들`)가 나오고, 고른 뒤 Enter로 채널을 새 탭으로 연다.
   - 글쓰기 본문·댓글창: `/yt 페코`를 치는 동안 커서 아래에 후보가 뜬다. Enter는 채널 주소를 넣는다(본문은 주소를 글자로 한 링크, 댓글창은 주소 + 공백). Ctrl+Enter는 채널을 배경 탭으로 연다. Tab·↑↓로 고르고 Esc로 닫는다.
@@ -73,10 +80,10 @@
   - 서브 채널: 시트의 `유튜브` 칸에 채널을 여럿 적으면(맨 앞이 본채널) 후보에 `@본채널 +1`처럼 표시되고, 고르면 채널 목록(본채널·서브 채널)이 한 번 더 나온다. 동작은 트위터 서브 계정과 같다.
 - 적용 위치: 명령어 팔레트는 모든 페이지. 입력 필드는 write / edit의 본문(`.fr-element`), article의 댓글·답글 입력 필드
 - 기본값: 켜짐
-- 관련 파일: src/features/youtube-command/, src/features/members/link-command.js, src/features/members/, gas/members.js
+- 관련 파일: src/commands/youtube.js, src/common/members/link-command.js, src/common/members/, gas/members.js
 - 추가일: 2026-11-27
 
-### 엔화 환율 (`exchange-command`)
+### 엔화 환율 (`/cc`)
 - 동작: `/cc 금액`(`/환율`도 같다)으로 원화는 엔화로, 엔화는 원화로 바꾼다. 결과는 `1,500원 → 159엔` 형식으로 보이고, 설명에 `100엔 = 945.12원 · 기준일`이 붙는다.
   - 명령어 팔레트: `/cc 1500원`을 치면 목록에 결과가 나오고, Enter로 바꾼 금액(`159엔`)을 클립보드에 복사한다. 화면 아래에 잠깐 토스트가 뜬다. 금액을 읽지 못했거나 환율을 아직 받지 못했으면 목록 대신 상태 표시줄에 힌트를 보인다.
   - 세부 설정 `결과 형식`: 복사하거나 쓰는 글자를 `159엔`(기본)·`1,500원(159엔)`·`1,500원 → 159엔` 중에서 고른다. 금액 없이 친 기준 환율 줄에는 적용되지 않는다.
@@ -90,10 +97,10 @@
   - API 호출 제한(하루 1000번): 서버가 받은 환율을 스크립트 속성 `EXCHANGE_STATE`에 두고, 요청 형태·사용자 수와 상관없이 정한 때에만 API를 호출한다. 오늘 환율을 이미 받았거나 주말·11시 전이면 호출하지 않고, 그 밖에는 오늘 날짜만 30분에 한 번 묻는다(동시 요청은 락으로 하나만). 날짜를 거슬러 찾는 것은 저장한 환율이 없을 때뿐이다. 그래서 평일 1~2번, 주말 0번, 공휴일 최대 26번 호출한다. API가 실패해도 저장한 환율을 준다. 서버 응답 캐시는 10분, 유저스크립트는 1시간이다.
 - 적용 위치: 명령어 팔레트는 모든 페이지. 입력 필드는 write / edit의 본문(`.fr-element`), article의 댓글·답글 입력 필드
 - 기본값: 켜짐
-- 관련 파일: src/features/exchange-command/, 아카커맨드의 src/command/field/·src/ui/toast.js(client.toast), gas/exchange.js
+- 관련 파일: src/commands/exchange.js, src/commands/exchange/, 아카커맨드의 src/command/field/·src/ui/toast.js(client.toast), gas/exchange.js
 - 추가일: 2026-11-27
 
-### 대화문 입력 (`dialogue-command`)
+### 대화문 입력 (`/d`)
 - 동작: 글쓰기 본문에 `/d`를 치고 Enter를 누르면 대화문 에디터가 뜬다. 대화에 나올 멤버를 먼저 고르고, 줄마다 말하는 멤버와 대사를 쓴다. 넣으면 그 자리에 멤버 이모지 + 이름 + 말풍선으로 된 대화문이 들어간다.
   - 선택(본문에 대화문이 이미 있을 때): 대화문 밖에서 `/d` + Enter를 치면 먼저 `새 대화문 만들기`와 `있는 대화문 고치기`(여럿이면 `대화문 1`, `대화문 2`…, 줄 수·멤버·첫 줄을 함께 보인다) 중에서 고른다. ↑↓·Tab으로 옮기고 Enter로 고르며, 숫자 키로 바로 고른다. 고치기를 고르면 그 대화문을 `대화문 고치기`의 2단계로 열고, `바꾸기`로 넣으면 밖에서 친 `/d` 텍스트는 지운다. Esc로 닫으면 커서가 `/d` 뒤로 돌아간다.
   - 1단계(멤버 고르기): 멤버 피커(그리드, `/e`와 같은 검색)가 멤버 영역 아래에 바로 뜬다. 고를 때마다 피커가 닫히지 않고 검색어만 비워져 이어서 고를 수 있다. 이미 고른 멤버는 피커 목록에서 빠진다. 고른 뒤에는 목록의 스크롤을 그대로 두고(검색해서 골랐으면 처음 목록으로 돌아간다) 커서를 고른 멤버의 다음 칸(마지막이면 이전 칸)에 두어, Enter를 이어 누르면 옆 멤버를 차례로 고른다. 멤버 영역은 높이가 정해져 있어 칩이 넘치면 그 안에서 스크롤되고(새로 고른 칩이 보이게 끝으로 내려간다), 피커는 그 아래 처음 자리에 그대로 있어 칩을 가리지 않는다. 고른 멤버는 위에 칩으로 쌓이고(같은 멤버는 한 번만), 칩을 누르면 뺀다. 칩을 눌러도 피커는 닫히지 않고, 칩 영역·피커의 스크롤과 검색창 포커스가 그대로 남은 채 뺀 멤버가 목록에 다시 나온다. Esc로 피커를 닫으면 `다음` 버튼에 포커스가 가고, Enter(또는 Ctrl+Enter)로 2단계로 간다. 멤버를 하나도 고르지 않으면 넘어갈 수 없다.
@@ -115,8 +122,9 @@
     - 에디터의 멤버 이미지(줄·멤버 칩·줄의 멤버 목록·사진 올리기 목록)도 사진으로 그린다(아래 "프로필 사진 그리기").
     - 저장하면 이미지 alt가 지워지므로, 멤버 칸의 alt 없는 이미지를 프로필 사진으로 읽는다(twemoji 이미지는 alt가 이모지).
     - 1단계 멤버 고르기 그리드에도 사진을 그린다.
-  - 세부 설정: `졸업 멤버 포함`(기본은 뺀다), `프로필 사진`(기본 켜짐, 끄면 이모지만 쓴다). 이모지가 있는 멤버만 고를 수 있다.
+  - 세부 설정: `졸업 멤버 포함`(기본은 뺀다), `프로필 사진`(기본 켜짐, 끄면 이모지만 쓴다). 에디터를 열 때의 값을 닫을 때까지 쓴다. 이모지가 있는 멤버만 고를 수 있다.
+  - 에디터는 처음 `/d`로 열 때 만든다.
 - 적용 위치: write / edit의 FroalaEditor 본문(`.fr-element`)
 - 기본값: 켜짐
-- 관련 파일: src/features/dialogue-command/, src/features/members/, src/ui/picker/, 아카커맨드의 src/site/upload.js·src/site/editor.js(client.upload·saveUndo), gas/members.js
+- 관련 파일: src/commands/dialogue.js, src/commands/dialogue/, src/common/members/, src/ui/picker/, 아카커맨드의 src/site/upload.js·src/site/editor.js(client.upload·saveUndo), gas/members.js
 - 추가일: 2026-11-28

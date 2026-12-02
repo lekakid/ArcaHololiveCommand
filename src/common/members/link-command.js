@@ -12,9 +12,11 @@ import { loadPhoto } from './photo.js';
  *   키워드 없이 `/<명령어>` + Enter를 치면 검색창과 그리드 피커(기수·유닛 그룹)를 연다
  * 계정이 여럿(서브 계정)인 멤버는 고른 뒤 어느 계정인지 한 번 더 고른다 (Candidate.options)
  * 플래그 `-g`: 졸업 멤버도 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/tw -g 코코`, `/tw -g` + Enter 그리드 피커)
+ * 세부 설정 값(options)은 콜백이 불릴 때마다 받으므로 설정을 바꿔도 다시 등록하지 않는다. `includeGraduated`(INCLUDE_GRADUATED_OPTION)는 여기서 쓴다
  *
  * @typedef {object} LinkCommandSpec
  * @property {string} name        명령어 이름 (예: 'tw')
+ * @property {string} title       설정 화면에 보일 이름. 목록에서는 끝의 괄호를 뗀다 (예: '트위터 링크 (/tw, /x, /트위터)')
  * @property {string[]} aliases   다른 이름 (예: ['x', '트위터'])
  * @property {'twitter' | 'youtube'} field  계정 목록이 든 멤버 필드. 맨 앞이 대표 계정이다
  * @property {string} service     서비스 이름 (예: '트위터'). 안내 문구에 쓴다
@@ -23,8 +25,9 @@ import { loadPhoto } from './photo.js';
  * @property {string} fieldGlyph  본문·댓글창 명령어 목록에 보일 이모지
  * @property {string} fallbackGlyph 멤버에 이모지가 없을 때 쓰는 이미지
  * @property {[string, string]} accountLabels 대표 계정·서브 계정 구분 (예: ['본계정', '서브 계정'])
- * @property {(account: string) => string} url     계정 주소
+ * @property {(account: string, options: Record<string, any>) => string} url  계정 주소 (options: 이 명령어의 세부 설정 값)
  * @property {(account: string) => string} display 후보에 보일 계정 문자열 (예: '@pekora')
+ * @property {import('arca-command-client').OptionDef[]} options 설정 화면의 세부 설정
  */
 
 /** 이름 뒤에 쓸 수 있는 플래그 (command/command-line.js) @type {import('arca-command-client').CommandDef['flags']} */
@@ -32,16 +35,15 @@ const FLAGS = [{ key: 'g', description: '졸업 멤버도 검색' }];
 
 /**
  * @param {LinkCommandSpec} spec
- * @param {{ openTab: (url: string, background: boolean) => void, includeGraduated?: boolean, signal: AbortSignal }} opts
- *   includeGraduated: 졸업 멤버도 후보에 넣을지 (기본은 뺀다)
+ * @param {{ openTab: (url: string, background: boolean, options: Record<string, any>) => void, signal: AbortSignal }} opts
  */
-export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false, signal }) {
-  /** 그 계정이 등록된 멤버만 (졸업 멤버는 설정대로) @type {import('./search.js').IndexedItem[]} */
+export function setupMemberLinkCommand(spec, { openTab, signal }) {
+  /** 그 계정이 등록된 졸업하지 않은 멤버 @type {import('./search.js').IndexedItem[]} */
   let index = [];
-  /** 졸업 멤버까지 넣은 것 (`-g`) @type {import('./search.js').IndexedItem[]} */
+  /** 졸업 멤버까지 넣은 것 (`-g`, 졸업 멤버 포함 설정) @type {import('./search.js').IndexedItem[]} */
   let allIndex = [];
-  /** 플래그에 맞는 검색 대상 @param {Record<string, true | string>} flags */
-  const getIndex = (flags) => (flags.g ? allIndex : index);
+  /** 플래그·설정에 맞는 검색 대상 @param {Record<string, true | string>} flags @param {Record<string, any>} options */
+  const getIndex = (flags, options) => (flags.g || options.includeGraduated ? allIndex : index);
   /** @param {import('./data.js').Member} m */
   const accounts = (m) => m[spec.field];
 
@@ -65,15 +67,17 @@ export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false
     },
   };
 
-  /** 계정 링크. 본문에는 주소를 텍스트로 한 링크를, 댓글창에는 주소를 넣는다 @param {string} account */
-  const link = (account) => {
-    const url = escapeHtml(spec.url(account));
-    return { html: `<a href="${url}">${url}</a>&nbsp;`, text: `${spec.url(account)} ` };
+  /** 계정 링크. 본문에는 주소를 텍스트로 한 링크를, 댓글창에는 주소를 넣는다 @param {string} account @param {Record<string, any>} options */
+  const link = (account, options) => {
+    const raw = spec.url(account, options);
+    const url = escapeHtml(raw);
+    return { html: `<a href="${url}">${url}</a>&nbsp;`, text: `${raw} ` };
   };
 
   const command = client.registerCommand(
     {
       name: spec.name,
+      title: spec.title,
       aliases: spec.aliases,
       places: ['body', 'comment', 'palette'],
       description: spec.fieldDescription,
@@ -91,28 +95,31 @@ export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false
         ctrlEnter: `${spec.service} 열기`,
       },
       // 그리드에서 검색어가 없으면 기수·유닛 그룹, 그 밖에는 점수순
-      suggest({ args, flags, view }) {
-        const items = getIndex(flags);
+      suggest({ args, flags, view, options }) {
+        const items = getIndex(flags, options);
         if (view === 'grid' && !args.trim()) return memberGroups(groupItems(items), look);
         return search(items, args).map((r) => memberCandidate(r, look));
       },
       enter: 'grid',
-      pick(choice, { ctrl }) {
+      pick(choice, { ctrl, options }) {
         const account = /** @type {string} */ (choice.value);
         if (ctrl) {
           // 계정을 배경 탭으로 열고 후보는 그대로 둔다. 확인한 뒤 Enter로 넣을 수 있다
-          openTab(spec.url(account), true);
+          openTab(spec.url(account, options), true, options);
           log(`${spec.service} 열기: ${spec.display(account)}`);
           return undefined;
         }
         log(`${spec.service} 링크 입력: ${spec.display(account)}`);
-        return { write: link(account) };
+        return { write: link(account, options) };
       },
-      run({ choice }) {
-        openTab(spec.url(/** @type {string} */ (choice.value)), false);
+      run({ choice, options }) {
+        if (!choice) return;
+        openTab(spec.url(/** @type {string} */ (choice.value), options), false, options);
       },
       // 후보의 picture(사진 주소)로 프로필 사진을 준다
       picture: loadPhoto,
+      defaultEnabled: true,
+      options: spec.options,
     },
     signal,
   );
@@ -122,7 +129,7 @@ export function setupMemberLinkCommand(spec, { openTab, includeGraduated = false
     if (signal.aborted) return; // 받는 사이에 정리됐다 (HMR)
     const withAccount = members.filter((m) => accounts(m).length);
     allIndex = buildIndex(withAccount);
-    index = includeGraduated ? allIndex : buildIndex(filterGraduated(withAccount, false));
+    index = buildIndex(filterGraduated(withAccount, false));
     command.refresh();
   }, signal);
 }
