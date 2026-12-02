@@ -70,7 +70,7 @@ Tampermonkey를 설치해 둔 전용 프로필의 Chrome·Firefox로 실제 아�
 ```
 
 ```bash
-pnpm dev:test                    # 테스트용 개발 서버 (3201부터 빈 포트, 백그라운드로 띄워 둔다)
+pnpm dev:test                    # 테스트용 개발 서버 (3201부터 빈 포트, 백그라운드로 띄우고 준비되면 바로 끝난다)
 pnpm browser:chrome start        # 테스트 Chrome 띄우기 (Firefox는 browser:firefox)
 pnpm browser:install             # 테스트 서버의 스크립트를 Tampermonkey에 설치 (--firefox, --only=<id>)
 pnpm browser:check               # 채널을 열어 스크립트 로그·오류 출력

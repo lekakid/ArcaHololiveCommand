@@ -78,7 +78,7 @@ main은 client·commands를 쓴다
 | --- | --- |
 | `pnpm dev` / `build` / `build:debug` | 사용자 개발 서버(3210) / 배포 빌드 / 디버그 빌드 |
 | `pnpm test` / `test:watch` | 유닛 테스트(Vitest) 한 번 실행 / 감시 실행 |
-| `pnpm dev:test` / `dev:test:stop` | 자동화 테스트용 개발 서버(3201+) 시작 / 종료 |
+| `pnpm dev:test` / `dev:test:stop` | 자동화 테스트용 개발 서버(3201+) 시작(준비되면 바로 끝남) / 종료 |
 | `pnpm browser:install` / `check` / `test` / `stop` | 테스트 브라우저 설치 / 로그·오류 확인 / 기능 테스트 / 종료 |
 | `pnpm gas:pull` / `gas:deploy` | Apps Script 원격 받기 / 동시 작업 확인 후 `/exec` 재배포 |
 

@@ -1,6 +1,8 @@
 // 자동화 테스트용 개발 서버. tools/scripts.mjs의 스크립트(이 저장소의 아카커맨드·테스트 클라이언트, 적어 둔 다른 저장소의 것)의 개발 서버를 저마다 빈 포트에 띄운다.
 // 사용자가 직접 띄우는 `pnpm dev`의 포트(scripts.mjs의 USER_PORTS)는 쓰지 않고, 3201부터 빈 포트를 고른다.
-//   node tools/dev-test.mjs [start]   서버를 띄우고 끝날 때까지 붙어 있는다 (하나가 끝나면 모두 내린다)
+//   node tools/dev-test.mjs [start]   서버를 백그라운드로 띄우고, 모두 응답하면 포트를 출력하고 바로 끝난다
+//                                     (서버 출력은 node_modules/.cache/aha-dev-test.log. 실패하면 그 끝부분을 보이고 코드 1)
+//   node tools/dev-test.mjs serve     서버를 띄우고 끝날 때까지 붙어 있는다 (하나가 끝나면 모두 내린다. start가 이것을 백그라운드로 띄운다)
 //   node tools/dev-test.mjs status    이 작업 폴더의 테스트용 서버 포트·PID
 //   node tools/dev-test.mjs stop      이 작업 폴더의 테스트용 서버를 끈다
 // stop은 이 작업 폴더가 잡은 테스트 브라우저 락(tools/browser/lock.mjs)도 푼다.
@@ -19,6 +21,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const STATE_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.json');
 /** stop이 떠 있는 서버에 내려 달라고 남기는 요청 파일 */
 const STOP_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.stop');
+/** start가 백그라운드로 띄운 serve의 출력 */
+const LOG_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.log');
+/** start가 서버 준비를 기다리는 최대 시간 */
+const READY_TIMEOUT_MS = 60_000;
 
 const FIRST_PORT = 3201;
 const LAST_PORT = 3299;
@@ -84,7 +90,7 @@ function prefixLines(stream, tag) {
   stream.on('end', () => rest && process.stdout.write(`${tag} ${rest}\n`));
 }
 
-async function start() {
+async function serve() {
   const running = readState();
   if (running) {
     console.log(`이미 떠 있음: ${describe(running.ports)} (PID ${running.pid})`);
@@ -93,8 +99,6 @@ async function start() {
   const SCRIPTS = activeScripts();
   for (const s of missingSiblings()) console.log(`${s.name}(${s.id})는 띄우지 않음: tools/siblings.local.json에 적은 폴더(${s.dir})가 없다`);
   const ports = await pickPorts(SCRIPTS);
-  // 의존성 캐시를 사용자 서버(node_modules/.vite)와 나눈다 (각 패키지 vite.config.js의 cacheDir, 패키지 폴더 기준)
-  const env = { ...process.env, AHA_VITE_CACHE_DIR: 'node_modules/.vite-test' };
   /** @type {import('node:child_process').ChildProcess[]} */
   const children = [];
   let stopping = false;
@@ -117,7 +121,12 @@ async function start() {
   for (const s of SCRIPTS) {
     const cwd = s.dir;
     const vite = path.join(cwd, 'node_modules', 'vite', 'bin', 'vite.js');
-    const args = [vite, ...(s.config ? ['--config', s.config] : []), '--port', String(ports[s.id]), '--strictPort'];
+    // 의존성 캐시를 사용자 서버(node_modules/.vite)·다른 작업 폴더의 테스트 서버와 나눈다: 포트마다 따로
+    // (각 패키지 vite.config.js의 cacheDir, 패키지 폴더 기준). 다른 저장소(아카커맨드)는 여러 작업 폴더가 함께 띄우기 때문이다
+    const env = { ...process.env, AHA_VITE_CACHE_DIR: `node_modules/.vite-test-${ports[s.id]}` };
+    // 그래서 vite의 프로세스 락(같은 프로젝트에 dev 서버 하나)은 끈다. 켜 두면 다른 작업 폴더의 테스트 서버나 사용자 `pnpm dev`가
+    // 아카커맨드를 띄워 두었을 때 테스트 서버가 뜨지 못한다
+    const args = [vite, ...(s.config ? ['--config', s.config] : []), '--port', String(ports[s.id]), '--strictPort', '--bypass-lock'];
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     prefixLines(child.stdout, `[${s.id}]`);
     prefixLines(child.stderr, `[${s.id}]`);
@@ -148,6 +157,65 @@ async function start() {
       stopAll();
     }
   }, 300).unref();
+}
+
+/** 개발 서버가 HTTP에 응답하는지 @param {number} port */
+async function responds(port) {
+  try {
+    await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 서버 출력의 끝부분 (실패 안내용) */
+function logTail(lines = 30) {
+  try {
+    return fs.readFileSync(LOG_FILE, 'utf8').trimEnd().split(/\r?\n/).slice(-lines).join('\n');
+  } catch {
+    return '(출력 없음)';
+  }
+}
+
+/**
+ * serve를 백그라운드로 띄우고, 모든 서버가 응답하면 포트를 출력하고 끝난다.
+ * 호출한 쪽(에이전트의 셸 등)이 서버가 끝날 때까지 붙잡히지 않게 한다.
+ */
+async function start() {
+  const running = readState();
+  if (running) {
+    console.log(`이미 떠 있음: ${describe(running.ports)} (PID ${running.pid})`);
+    return;
+  }
+  fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+  const out = fs.openSync(LOG_FILE, 'w');
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], {
+    cwd: ROOT,
+    detached: true,
+    windowsHide: true,
+    stdio: ['ignore', out, out],
+  });
+  fs.closeSync(out);
+  let exited = false;
+  child.on('exit', () => (exited = true));
+  child.unref();
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (Date.now() < deadline && !exited) {
+    const st = readState();
+    if (st?.pid === child.pid && (await Promise.all(Object.values(st.ports).map(responds))).every(Boolean)) {
+      console.log(`테스트용 개발 서버: ${describe(st.ports)} (PID ${st.pid}, 출력 ${path.relative(ROOT, LOG_FILE)})`);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  console.log(logTail());
+  if (exited) console.log('테스트용 개발 서버가 뜨지 못하고 끝났다');
+  else {
+    console.log(`테스트용 개발 서버가 ${READY_TIMEOUT_MS / 1000}초 안에 응답하지 않아 내린다`);
+    await stop();
+  }
+  process.exitCode = 1;
 }
 
 /** @param {Record<string, number>} ports */
@@ -184,11 +252,12 @@ async function releaseBrowserLocks() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cmd = process.argv[2] ?? 'start';
   if (cmd === 'start') await start();
+  else if (cmd === 'serve') await serve();
   else if (cmd === 'stop') {
     await stop();
     await releaseBrowserLocks();
   } else if (cmd === 'status') {
     const s = readState();
     console.log(s ? `${describe(s.ports)} (PID ${s.pid})` : '꺼져 있음');
-  } else console.log('명령: start | status | stop');
+  } else console.log('명령: start | serve | status | stop');
 }

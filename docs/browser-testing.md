@@ -18,6 +18,8 @@
 ## 테스트 서버(`dev:test`)와 스크립트 설치
 
 - 자동화 테스트는 포트 `3201`부터 빈 포트(사용자 포트 `3200`·`3210`·`3220`·`3230`·`3231` 제외)를 골라 띄우고 포트 정보를 `node_modules/.cache/aha-dev-test.json`에 기록한다(`tools/dev-test.mjs`). `profiles.mjs`의 `devPorts`가 현재 작업 폴더의 포트 파일을 읽어 사용한다.
+- `pnpm dev:test`는 서버를 백그라운드(`dev-test.mjs serve`)로 띄우고, 모든 서버가 응답하면 포트를 출력하고 바로 끝난다. 서버 출력은 `node_modules/.cache/aha-dev-test.log`에 쌓이고, 뜨지 못하면 그 끝부분을 보이며 코드 1로 끝난다. 셸을 붙잡지 않으므로 백그라운드 실행이나 `| tail` 없이 그대로 부른다.
+- 다른 저장소(아카커맨드)는 여러 작업 폴더가 함께 띄우므로 vite 프로세스 락을 끄고(`--bypass-lock`) 의존성 캐시를 포트마다 나눈다(`node_modules/.vite-test-<포트>`).
 - 테스트할 스크립트 목록은 `tools/scripts.mjs` 한 곳에 정의한다.
 - 아카커맨드와 함께 띄우기 위해 커밋하지 않는 `tools/siblings.local.json`에 아카커맨드 경로를 적는다(저장소 루트 기준 상대 경로, 해당 저장소에 `pnpm install` 완료 필요). 자세한 예시는 [README.md](../README.md)를 본다.
 - **포트 중복 실행 주의**: 테스트 프로필에 다른 저장소가 설치한 개발 스크립트가 같은 포트를 가리키고 있으면 `browser:check`에서 `로드됨` 로그가 두 번 찍힌다. 이 경우 Tampermonkey에서 중복 스크립트를 끄거나 지운다.
@@ -47,7 +49,7 @@
 
 | 명령 | 동작 |
 | --- | --- |
-| `pnpm dev:test` / `status` / `stop` | 테스트용 개발 서버 시작·상태·종료 (`pnpm dev:test:stop`) |
+| `pnpm dev:test` / `status` / `stop` | 테스트용 개발 서버 시작(준비되면 바로 끝남)·상태·종료 (`pnpm dev:test:stop`) |
 | `pnpm browser:chrome start [url...]` | 테스트 Chrome 시작 (`status`, `stop`) |
 | `pnpm browser:firefox start [url...]` | 테스트 Firefox 시작 (`status`, `stop`, `restart`) |
 | `pnpm browser:install [--firefox] [--only=<id>,…]` | 테스트 서버 스크립트를 Tampermonkey에 설치(아카커맨드 먼저, 타 워크트리 락 시 중단) |
