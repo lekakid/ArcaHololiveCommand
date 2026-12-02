@@ -113,6 +113,7 @@ export default function emojiCommand(signal) {
 - **2단계 선택(`options`)**: 후보에 `options` 배열이 있고 항목이 둘 이상이면 선택 시 목록이 그것으로 바뀌며, Esc로 1단계(목록/그리드)로 복귀한다. `pick`·`run`에는 최종 선택된 2단계 후보가 전달된다.
 - `list`: `{ title, placeholder, empty, verb }` (`verb` 기본값 `'넣기'`), `list.ctrlEnter`에 설명을 적으면 Ctrl+Enter로 목록을 닫지 않고 `pick(choice, { ctrl: true })`를 호출한다(미지정 시 Ctrl+Enter가 사이트로 전달됨).
 - **데이터 갱신**: 후보가 비동기 서버 데이터에 의존하면 데이터 수신 후 `registerCommand`가 반환한 `refresh()`를 호출해 열린 목록·그리드·팔레트를 갱신한다.
+- **명령어로 켜 두는 기능**(명령어가 끝난 뒤에도 계속 도는 켜기/끄기 상태)은 명령어를 끄면 함께 끈다. 처음 뜰 때는 반환된 핸들의 `enabled`가 `false`면 저장해 둔 기능을 되살리지 않고, `onEnabled((on) => …, signal)`로 설정 화면에서 꺼진 것을 받아 기능을 멈춘다.
 - **후보 이미지(`picture`)**: 후보 `picture`에 키 문자열(사진 주소 등)을 넣고 정의의 `picture(key) → Promise<Blob | null>`를 등록한다(메시지로는 base64 전송, 엔진이 캐시해 `command/ui/picture.js`로 그림). 로딩 전·실패 시 `glyph` 첫 이모지 표시.
 
 ### 플래그(옵션)와 받는 것
