@@ -13,7 +13,7 @@
 | `README.md` | 프로젝트 소개·설치·시트 설정·초기 `clasp` 설정. |
 | [docs/features-and-commands.md](docs/features-and-commands.md) | 명령어 추가·등록·세부 설정, 공통 설정(`members` 등), 플래그·프로토콜 구현 시 |
 | [docs/ui-guidelines.md](docs/ui-guidelines.md) | 팔레트·피커·에디터·대화상자 등 화면(UI) 제작 및 수정 시 |
-| [docs/browser-testing.md](docs/browser-testing.md) | 브라우저 테스트 스크립트 작성, 프로필·포트·락·`debugGate` 상세 확인 시 |
+| [docs/browser-testing.md](docs/browser-testing.md) | 브라우저 테스트 스크립트 작성, 프로필·포트·락 상세 확인 시 |
 | [docs/gas-and-release.md](docs/gas-and-release.md) | `gas/` 백엔드 수정, 새 API 리소스 추가, GitHub Release 배포 확인 시 |
 
 - `CLAUDE.md` 링크가 깨졌거나 일반 파일로 바뀌었다면 Git Bash에서 다시 만든다(`MSYS=winsymlinks:nativestrict` 필수):
@@ -84,7 +84,8 @@ main은 client·commands를 쓴다
 
 ## 테스트 선택 기준 및 사이트 보호
 
-- **검증 기준**: 명령어·설정·연결 순서를 수정했으면 `pnpm dev:test`를 띄운 뒤 `pnpm browser:test` (`basic`·`settings`·`scenarios`)를 Chrome·Firefox 두 브라우저(`--firefox`)로 돌린다. 단순 로드·오류 확인은 `pnpm browser:check`를 쓴다.
+- **검증 기준**: 명령어·설정·연결 순서를 수정했으면 `pnpm dev:test`를 띄운 뒤 `pnpm browser:test`를 Chrome·Firefox 두 브라우저(`--firefox`)로 돌린다. 단순 로드·오류 확인은 `pnpm browser:check`를 쓴다.
+- **테스트 범위**: 이 저장소가 책임지는 것(명령어 결과·세부 설정 반영·공통 설정 동작·등록 정보)만 테스트한다. 아카커맨드가 보장하는 것(팔레트·설정 화면·켜기/끄기·안내 배너·연결 순서)은 다시 테스트하지 않는다.
 - **유닛 테스트**: `src/` 코드를 고쳤으면 `pnpm test`를 돌린다. 테스트는 대상 옆에 `<파일>.test.js`로 두고, 검색·계산·파싱처럼 브라우저 없이 확인할 수 있는 로직을 고치거나 추가하면 테스트도 함께 고친다.
   - `$`(GM API)는 `tools/test/gm-mock.js`로 바뀐다(`resetGM()`로 비우고, `setXhrHandler`로 응답을 정하고, `emitRemoteChange`로 다른 탭의 변경을 흉내 낸다). DOM이 필요하면 파일 맨 위에 `// @vitest-environment happy-dom`을 적는다.
   - `client.js`를 가져오는 파일은 `vi.mock('…/client.js')`로 막는다. happy-dom은 중첩 표의 `rows`·`cells`를 브라우저와 다르게 세므로 그런 경우는 브라우저 테스트로 확인한다.
