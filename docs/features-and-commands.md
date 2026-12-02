@@ -11,7 +11,7 @@
 | `src/commands/<이름>.js` | 명령어 하나. `export default function <이름>Command(signal)`이 `client.registerCommand`를 부른다 |
 | `src/commands/<이름>/` | 그 명령어만 쓰는 내부 모듈·`style.css`·테스트 (필요할 때만) |
 | `src/common/<id>/` | 공통 설정 섹션(`index.js`)과 명령어가 함께 쓰는 데이터·함수(`api.js`) |
-| `src/platform/` | `log`·`storage`·`http`·`local-cache`·`dom`·`ime-keys`·`debug-gate` (아카커맨드 저장소에서 필요한 파일만 복사해 둔 영역) |
+| `src/platform/` | `log`·`storage`·`http`·`local-cache`·`dom`·`ime-keys` (아카커맨드 저장소에서 필요한 파일만 복사해 둔 영역) |
 | `src/server/gas.js` | Apps Script 웹 앱 호출·캐시(`apiGet`, `loadResource`), 서버 주소(`API_EXEC_URL`) |
 | `src/ui/picker/` | 후보 피커(엔진 `command/ui/picker` 복사본. 옵션 바를 빼고 섀도 호스트·테마를 `client`로 받게 변경) |
 | `src/ui/twemoji.js` | 이모지 → 인라인 SVG(엔진 `command/ui/twemoji.js` 복사본) |

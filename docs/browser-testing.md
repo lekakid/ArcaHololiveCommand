@@ -32,7 +32,7 @@
 - 테스트 채널은 `findTestChannel(page)`로 메인 페이지 첫 번째 채널을 동적으로 찾는다.
 - `withBrowser`의 `guardSiteWrites`가 `arca.live` 대상 `GET`·`HEAD`·`OPTIONS` 외 요청을 차단하고 `[blocked:<방식>] <주소>`를 출력한다.
 - 글보기에서 `page.click('body')`는 가운데 댓글창을 누를 수 있으므로 명령어 팔레트 테스트 전에는 `document.activeElement.blur()`를 실행한다.
-- 스크립트 지연 로드·미설치 모킹은 디버그 빌드의 `platform/debug-gate.js`(`debugGate(id)`, 사이트 localStorage `arca-command:debug-start:<id>`에 `'off'` 또는 ms)를 사용하고 테스트 후 값을 지운다.
+- 이 저장소가 책임지는 것만 테스트한다. 팔레트·설정 화면·켜기/끄기·안내 배너·연결 순서(지연 로드·미설치)는 아카커맨드가 자기 테스트로 보장하므로 다시 확인하지 않는다. 등록 정보(이름·title·쓸 수 있는 곳·순서)는 유닛 테스트 `src/main.test.js`로 본다.
 - 일회성 확인 스크립트는 저장소가 아닌 작업용 임시 폴더에 두고, 재사용할 것만 `tools/browser/`에 추가한다.
 
 ## 브라우저 종료 및 락 (`tools/browser/lock.mjs`)
@@ -52,5 +52,5 @@
 | `pnpm browser:firefox start [url...]` | 테스트 Firefox 시작 (`status`, `stop`, `restart`) |
 | `pnpm browser:install [--firefox] [--only=<id>,…]` | 테스트 서버 스크립트를 Tampermonkey에 설치(아카커맨드 먼저, 타 워크트리 락 시 중단) |
 | `pnpm browser:check [--firefox] [url] [초]` | `[ArcaCommand]`·`[HololiveCommand]` 로그 및 오류 확인 (`--keep`, `--all-errors`) |
-| `pnpm browser:test [--firefox] [basic \| settings \| scenarios]` | 기능 테스트(`tools/browser/command-check.mjs`). `basic`: 팔레트·설정 목록·본문 `/e`·`/tw`·`/cc`·`/d`·댓글 `/e`, `settings`: 명령어 끄기·켜기(팔레트·본문 목록에서 빠짐)·세부 설정·공통 설정 동작 버튼·모두 기본값으로(끝나면 기본값으로 되돌림), `scenarios`: 미설치 배너·지연 로드 |
+| `pnpm browser:test [--firefox]` | 기능 테스트(`tools/browser/command-check.mjs`): 팔레트 `/cc`·`/tw`, 본문 `/e`(목록·그리드)·`/tw`·`/cc`·`/d`, 세부 설정이 실행 때마다 반영되는지(`/tw` 링크 주소), 공통 설정 동작 버튼(끝나면 모두 기본값으로 되돌림) |
 | `pnpm browser:stop [--chrome \| --firefox] [--force]` | 테스트 브라우저 종료(타 워크트리 락 시 `--force` 없으면 건너뜀) |

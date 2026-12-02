@@ -74,7 +74,7 @@ pnpm dev:test                    # 테스트용 개발 서버 (3201부터 빈 �
 pnpm browser:chrome start        # 테스트 Chrome 띄우기 (Firefox는 browser:firefox)
 pnpm browser:install             # 테스트 서버의 스크립트를 Tampermonkey에 설치 (--firefox, --only=<id>)
 pnpm browser:check               # 채널을 열어 스크립트 로그·오류 출력
-pnpm browser:test                # 홀로라이브 커맨드의 기능을 테스트 (basic | settings | scenarios)
+pnpm browser:test                # 홀로라이브 커맨드의 기능을 테스트
 pnpm browser:stop                # 테스트 브라우저 닫기
 ```
 

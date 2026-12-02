@@ -1,7 +1,6 @@
 /* global __BUILD_VERSION__ */
 import { GM_getValue, GM_setValue } from '$';
 import { createClient } from 'arca-command-client';
-import { debugGate } from './platform/debug-gate.js';
 import members from './common/members/index.js';
 
 /** 쓸 수 있는 곳의 이름과 풀이 (엔진 기본 이름 대신 아카라이브 화면 이름으로) */
@@ -20,8 +19,6 @@ const PLACE_LABELS = {
 export const client = createClient(
   { id: 'hololive-command', name: '홀로라이브 커맨드', version: __BUILD_VERSION__ },
   {
-    // 디버그 빌드 테스트용: 이 스크립트가 늦게 뜨거나 없는 것을 모킹한다 (platform/debug-gate.js)
-    gate: debugGate('hololive-command'),
     storage: { get: GM_getValue, set: GM_setValue },
     placeLabels: PLACE_LABELS,
     // 설정 화면 맨 위 `공통 설정`의 섹션. 이 섹션 파일(common/<id>/index.js)은 client.js를 import하지 않는다
