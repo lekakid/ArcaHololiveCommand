@@ -469,12 +469,16 @@ async function settings(browser) {
   }
 }
 
-/** 아카커맨드가 없을 때의 안내 배너 (arca-command-client의 setupClientNotice): 배너 개수·글자·설치하기 버튼 */
+/** 아카커맨드가 없을 때의 안내 배너 (arca-command-client의 setupClientNotice): 배너 개수·글자·설치하기 버튼·아카커맨드 설치 카드인지(solo)·줄을 넣은 스크립트 */
 const notice = (page) =>
   page.evaluate(() => {
     const hosts = document.querySelectorAll('[data-arca-command-notice]');
     const root = hosts[0]?.shadowRoot;
-    return { count: hosts.length, text: root?.querySelector('.lines')?.textContent ?? '', install: !!root?.querySelector('.install') };
+    let entries = [];
+    try {
+      entries = Object.keys(JSON.parse(hosts[0]?.getAttribute('data-entries') || '{}'));
+    } catch {}
+    return { count: hosts.length, text: root?.querySelector('.box')?.textContent ?? '', install: !!root?.querySelector('.install'), solo: !!root?.querySelector('.solo'), entries };
   });
 
 async function scenarios(browser) {
@@ -494,7 +498,8 @@ async function scenarios(browser) {
     await run('아카커맨드 없음', { 'arca-command': 'off' }, 3500);
     check('이어지지 않음 (로드됨 로그 없음)', !logs.some((l) => l.includes('로드됨')), logs.join(' / '));
     const n1 = await notice(page);
-    check('안내 배너에 이 스크립트 이름', n1.count === 1 && n1.text.includes(ME.name), JSON.stringify(n1));
+    // 아카커맨드 없음 카드는 스크립트 이름 없이 아카커맨드 설치만 알린다 (이 스크립트는 data-entries에 줄을 넣는다)
+    check('안내 배너: 아카커맨드 설치 카드', n1.count === 1 && n1.solo && n1.entries.includes(ME.name) && n1.text.includes('아카커맨드를 설치'), JSON.stringify(n1));
     check('안내 배너에 설치하기 버튼', n1.install);
     await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('[data-arca-command-notice]')?.shadowRoot?.querySelector('.close'))?.click());
     await sleep(300);
