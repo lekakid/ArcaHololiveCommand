@@ -1,4 +1,4 @@
-// 자동화 테스트용 개발 서버. tools/scripts.mjs의 스크립트(이 저장소의 아카커맨드·테스트 클라이언트, 적어 둔 다른 저장소의 것)의 개발 서버를 저마다 빈 포트에 띄운다.
+// 자동화 테스트용 개발 서버. tools/scripts.mjs의 스크립트(홀로라이브 커맨드와 tools/siblings.local.json에 적은 아카커맨드)의 개발 서버를 저마다 빈 포트에 띄운다.
 // 사용자가 직접 띄우는 `pnpm dev`의 포트(scripts.mjs의 USER_PORTS)는 쓰지 않고, 3201부터 빈 포트를 고른다.
 //   node tools/dev-test.mjs [start]   서버를 백그라운드로 띄우고, 모두 응답하면 포트를 출력하고 바로 끝난다
 //                                     (서버 출력은 node_modules/.cache/aha-dev-test.log. 실패하면 그 끝부분을 보이고 코드 1)

@@ -61,7 +61,7 @@ pnpm build:debug  # 디버그 빌드 → dist/HololiveCommand.debug.user.js
 
 ## 브라우저 테스트
 
-Tampermonkey를 설치해 둔 전용 프로필의 Chrome·Firefox로 실제 아카라이브 페이지에서 확인한다. 프로필은 저장소 밖 `~/.browser-test-profiles/arcaholoassistant/`에 있고, 아카커맨드 저장소와 함께 쓴다. 테스트하는 채널은 도구가 아카라이브 메인 페이지에서 가장 처음 보이는 채널로 정한다.
+Tampermonkey를 설치해 둔 전용 프로필의 Chrome·Firefox로 실제 아카라이브 페이지에서 확인한다. 프로필은 저장소 밖 `~/.browser-test-profiles/hololive-command/`에 있다. 테스트하는 채널은 도구가 아카라이브 메인 페이지에서 가장 처음 보이는 채널로 정한다.
 
 이 스크립트는 아카커맨드가 있어야 하므로 아카커맨드 저장소(ArcaCommandCore)를 옆 폴더에 받아 `pnpm install`해 두고, 커밋하지 않는 `tools/siblings.local.json`에 적는다. 적은 것을 `dev:test`가 함께 띄운다.
 

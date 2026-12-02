@@ -4,8 +4,9 @@
 
 ## 프로필 및 브라우저 연결
 
-- 프로필 경로: 저장소 밖 `~/.browser-test-profiles/arcaholoassistant/{chrome,firefox,downloads}` (`AHA_PROFILES` 환경 변수로 변경 가능). AfterClip 프로필과 같은 상위 구조를 사용한다.
-- 디버그 포트: `puppeteer.launch` 대신 실행 파일을 직접 띄워 연결한다(Chrome `9335`, Firefox `9336`). 다른 프로젝트 테스트 브라우저(AfterClip `9333`/`9334`)와 공존할 수 있다.
+- 프로필 경로: 저장소 밖 `~/.browser-test-profiles/hololive-command/{chrome,firefox,downloads,locks}` (`AHA_PROFILES` 환경 변수로 변경 가능).
+- 디버그 포트: `puppeteer.launch` 대신 실행 파일을 직접 띄워 연결한다(Chrome `9339`, Firefox `9340`).
+- 프로필 폴더 이름과 디버그 포트는 `tools/scripts.mjs`의 `TEST_BROWSER` 한 곳에서 정한다.
 - 로컬 네트워크 접근 검사 비활성화 설정은 `tools/browser/chrome.mjs`·`firefox.mjs`에 포함되어 프로필 재생성 시에도 자동 적용된다.
 - **연결 규칙**: 테스트 스크립트는 반드시 `withBrowser(async (browser) => { … })`로 연결한다(`connect()` 직접 호출 금지).
   - Firefox에서 끊기지 않은 죽은 연결이 세션을 잡았으면 `pnpm browser:firefox restart`로 재시작한다.
