@@ -79,7 +79,7 @@ src/
 ├─ server/gas.js     # Apps Script 웹 앱(gas/) 호출·캐시 (apiGet, loadResource), 서버 주소
 ├─ settings/         # 이 스크립트의 설정 값 (기능이 아니라 main.js가 다룬다)
 │  ├─ store.js       # 기능별 켜기/끄기·세부 설정 값 (isFeatureEnabled, getFeatureOptions, onSettingsChange 등). 기본값과 다른 것만 저장
-│  └─ index.js       # 아카커맨드 설정 화면에 이 스크립트의 탭을 등록 (client.registerSettings, 기능 목록 → SettingsItem, 값은 store.js)
+│  └─ index.js       # 아카커맨드 설정 화면에 이 스크립트의 탭을 등록 (client.registerSettings, 기능 → items, 의존 모듈 → common, 값은 store.js)
 └─ ui/               # 이 스크립트의 공용 화면 요소
    ├─ picker/        # 후보 피커 (엔진 command/ui/picker의 복사본. 대화문 편집기의 멤버 피커가 쓴다)
    └─ twemoji.js     # 이모지 → 인라인 SVG (엔진 command/ui/twemoji.js의 복사본)
@@ -130,7 +130,7 @@ export default {
 
 - 페이지 종류(`client.js`의 `PAGE`, 판별은 아카커맨드의 `site/page.js`): `list`(글 목록), `article`(글 보기), `write`(글쓰기), `edit`(글 수정), `other`(그 밖). 주소 형태로만 판별한다.
 - `main.js`는 `settings/store.js`의 `isFeatureEnabled`로 켜진 기능 중 `requires`의 기능도 모두 켜진 것만 목록 순서대로 하나씩 실행하고, 한 기능에서 오류가 나도 다음 기능은 계속 실행한다.
-- **의존 모듈**(`library: true`, 예: `members`)은 여러 기능이 함께 쓰는 데이터·도구를 `api.js`로 준다. 스스로 켜고 끄지 않아 늘 켜진 것으로 보고(`isFeatureEnabled`가 참), 설정 화면에서는 왼쪽 목록의 `의존 모듈` 묶음에 `사용` 스위치 없이 보이고, 상세에는 설명·`actions`·세부 설정만 둔다(그 모듈을 쓰는 명령어 목록은 보이지 않는다). 명령어 상세에는 `requires`로 `쓰는 모듈` 칩을 보인다. 할 일이 없으면 `run`을 두지 않는다. `features/index.js` 목록에서는 쓰는 기능 뒤에 둔다.
+- **의존 모듈**(`library: true`, 예: `members`)은 여러 기능이 함께 쓰는 데이터·도구를 `api.js`로 준다. 스스로 켜고 끄지 않아 늘 켜진 것으로 보고(`isFeatureEnabled`가 참), 설정 화면에는 명령어(`items`)와 따로 `registerSettings`의 `common`(공통 설정 묶음: `id`·`title`·`description`·`options`·`actions`)으로 넘겨 왼쪽 목록 맨 위의 `공통 설정`에 `사용` 스위치 없이 보인다(`settings/index.js`). 묶음 id는 기능 id 그대로 쓰고, 값은 `read`·`setOption`·`reset`·`runAction`에서 기능 id 자리로 주고받는다. 설정 화면에는 `library`·`requires`를 넘기지 않는다. 할 일이 없으면 `run`을 두지 않는다. `features/index.js` 목록에서는 쓰는 기능 뒤에 둔다(공통 설정의 묶음 순서).
 - 설정이 바뀌면 새로 고침 없이 그 기능만 다시 다룬다(다른 탭에도 반영). 끄면 그 기능의 `ctx.signal`만 abort하고, 켜면 `run()`을 다시 부르고, 세부 설정을 바꾸면 abort 뒤 새 값으로 `run()`을 다시 부른다.
 - 세부 설정은 기능이 저장소를 직접 읽지 않고 `ctx.options`로만 받는다. 값이 바뀌면 위처럼 다시 실행되므로, 기능은 실행 중에 값이 바뀌는 경우를 다루지 않아도 된다.
 - 설정 화면(아카커맨드 `command/settings/`)은 `options` 규격만 보고 그린다. 새 종류의 입력(숫자 등)이 필요하면 아카커맨드 저장소에서 설정 화면을 먼저 넓히고, 이 저장소의 `settings/store.js`의 `isValid`를 맞춘다.
