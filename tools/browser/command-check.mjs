@@ -159,8 +159,11 @@ async function basic(browser) {
     const s = await settingsTabs(page, ME.id);
     check('설정 화면: 홀로라이브 커맨드 탭이 열림', !!s && s.tabs.includes(`${ME.name}*`), JSON.stringify(s?.tabs));
     check(
-      '설정 탭의 기능과 의존 모듈',
-      !!s && ['emoji-command', 'twitter-command', 'youtube-command', 'exchange-command', 'dialogue-command', 'members'].every((id) => s.items.includes(id)),
+      '설정 목록: 맨 위 공통 설정, 그 아래 기능 (의존 모듈 members는 항목이 아님)',
+      !!s &&
+        s.items[0] === '#common' &&
+        !s.items.includes('members') &&
+        ['emoji-command', 'twitter-command', 'youtube-command', 'exchange-command', 'dialogue-command'].every((id) => s.items.includes(id)),
       s?.items.join(','),
     );
 
