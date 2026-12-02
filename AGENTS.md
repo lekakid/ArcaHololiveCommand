@@ -11,7 +11,7 @@
 | `CLAUDE.md` | `AGENTS.md`를 가리키는 **심볼릭 링크**(`120000`). 내용을 직접 쓰지 않는다. |
 | `FEATURE.md` | 구현 완료된 기능 목록·동작 요약. 기능 추가·변경·제거 시 같은 작업 안에서 갱신한다. |
 | `README.md` | 프로젝트 소개·설치·시트 설정·초기 `clasp` 설정. |
-| [docs/features-and-commands.md](docs/features-and-commands.md) | 기능 추가, `members` 등 의존 모듈, 명령어 등록·플래그·프로토콜 구현 시 |
+| [docs/features-and-commands.md](docs/features-and-commands.md) | 명령어 추가·등록·세부 설정, 공통 설정(`members` 등), 플래그·프로토콜 구현 시 |
 | [docs/ui-guidelines.md](docs/ui-guidelines.md) | 팔레트·피커·에디터·대화상자 등 화면(UI) 제작 및 수정 시 |
 | [docs/browser-testing.md](docs/browser-testing.md) | 브라우저 테스트 스크립트 작성, 프로필·포트·락·`debugGate` 상세 확인 시 |
 | [docs/gas-and-release.md](docs/gas-and-release.md) | `gas/` 백엔드 수정, 새 API 리소스 추가, GitHub Release 배포 확인 시 |
@@ -42,29 +42,32 @@
 
 - **식별자·이름 규칙**: 표시명 `홀로라이브 커맨드`, 클라이언트 id `hololive-command`, 로그 접두어 `[HololiveCommand]`, 빌드 파일 `HololiveCommand.user.js`, 패키지명 `arca-hololive-command`, 헤더 `@name ArcaHololiveCommand`·`@namespace LeKAKiD`, localStorage 접두어 `ArcaHololiveCommand:`.
   - 설명(`package.json`의 `description`과 `userscript.meta.js`의 `@description`)은 `아카라이브 커맨드에서 홀로라이브 관련 명령어 구현 스크립트`로 동기화한다(디버그 헤더만 ` (디버그 빌드)` 추가).
-- **원칙**: 기능 하나 = `src/features/<id>/` 폴더 하나. 공용 코드는 필요할 때만 만들고 빈 파일을 미리 두지 않는다. 공용 패키지(`shared`)는 두지 않는다.
-- **최상위 구성**: `src/main.js`(진입점), `src/client.js`(아카커맨드 클라이언트), `src/features/`(기능 및 `members/` 의존 모듈), `src/platform/`(브라우저 기반 유틸), `src/server/gas.js`(웹 앱 호출), `src/settings/`(설정 저장·등록), `src/ui/`(공용 UI), `gas/`(Apps Script, Vite 빌드와 완전 분리), `tools/`(개발·테스트·배포 도구).
+- **원칙**: 명령어 하나 = `src/commands/<이름>.js` 하나(그 명령어만 쓰는 파일은 `src/commands/<이름>/`). 여러 명령어가 함께 쓰는 데이터·설정은 `src/common/<id>/`. 명령어가 아닌 기능(설정 항목)은 두지 않는다. 공용 코드는 필요할 때만 만들고 빈 파일을 미리 두지 않는다. 공용 패키지(`shared`)는 두지 않는다.
+- **최상위 구성**: `src/main.js`(진입점·명령어 등록 목록), `src/client.js`(아카커맨드 클라이언트·설정 저장·공통 설정 목록), `src/commands/`(명령어), `src/common/`(공통 설정 섹션과 공용 `api.js`), `src/platform/`(브라우저 기반 유틸), `src/server/gas.js`(웹 앱 호출), `src/ui/`(공용 UI), `gas/`(Apps Script, Vite 빌드와 완전 분리), `tools/`(개발·테스트·배포 도구).
 
 ### 폴더 사이 import 방향
 
 ```
-arca-command-client ← client ← ui ← settings ← features/<의존 모듈> ← features/<기능>
-platform·server ← (ui·settings·features)
-main은 client·settings·features를 쓴다
+arca-command-client ← client ← ui ← common/<id> ← commands
+platform·server ← (ui·common·commands)
+main은 client·commands를 쓴다
+예외: client는 common/<id>/index.js(공통 설정 섹션)를 가져다 createClient에 넘긴다
 ```
 
 - 오른쪽은 왼쪽을 가져다 쓸 수 있고, 반대로는 쓰지 않는다. 새 파일은 가져다 쓰는 대상 중 가장 오른쪽 폴더와 같거나 더 오른쪽에 둔다.
 - 쓸 수 있는 bare import는 `$`(GM API)와 `arca-command-client`뿐이다. 아카커맨드 저장소를 직접 import하지 않는다.
 - 아카라이브 지식(선택자·에디터 등)은 이 저장소에 두지 않는다. 필요하면 아카커맨드 저장소(`site/`·`services`·`arca-command-client`)를 확장한 뒤 `client.supports(이름)`로 가려 쓴다.
-- 기능끼리는 import하지 않는다. 예외는 의존 모듈뿐이며, 기능 정의에 `requires: ['<id>']`를 적은 기능만 `features/<id>/api.js`를 import할 수 있다.
-- **수명 주기 정리 불변식**: 기능은 `ctx.signal`(AbortSignal)이 abort되면 흔적 없이 정리돼야 한다. 외부 리스너는 `{ signal }`, DOM·타이머·Observer는 `abort` 리스너(`{ once: true }`), 비동기 콜백은 `if (signal.aborted) return;`으로 막는다.
+- `common/<id>/index.js`와 그것이 가져다 쓰는 파일은 `client.js`를 import하지 않는다(순환 import).
+- 명령어끼리는 import하지 않는다. 명령어는 공통 설정 폴더에서 `common/<id>/api.js`만 import한다.
+- **설정**: 명령어는 `registerCommand`에 `defaultEnabled`·`options`·`actions`를 들고 등록하고, 세부 설정 값은 콜백의 `options`·`ctx.options`로 그때그때 받는다(등록할 때 붙잡아 두지 않는다). 설정 값 저장·켜기/끄기는 클라이언트와 아카커맨드가 맡으므로 이 저장소에 설정 저장·재시작 코드를 두지 않는다.
+- **수명 주기 정리 불변식**: 명령어는 등록 함수가 받은 `signal`(AbortSignal)이 abort되면(HMR) 흔적 없이 정리돼야 한다. 외부 리스너는 `{ signal }`, DOM·타이머·Observer는 `abort` 리스너(`{ once: true }`), 비동기 콜백은 `if (signal.aborted) return;`으로 막는다.
 
 ## 빌드 및 코드 필수 규칙
 
 - **패키지 관리자**: **pnpm** 전용(`npm install`·`npx` 금지, `pnpm exec` 사용). 스크립트 인자 전달 시 `--`를 붙이지 않는다.
 - **메타데이터·권한**: 유저스크립트 헤더는 `userscript.meta.js`만 수정한다. `@grant`는 `autoGrant`가 채우므로 직접 나열하지 않고 `import { GM_getValue } from '$';` 형태로 가져온다. `@updateURL`·`@downloadURL`은 배포 빌드에만 넣는다.
 - **저장소·로그·빌드 상수**:
-  - GM 저장소 접근은 `platform/storage.js`의 `createStore('<기능-id>')`만 쓴다(`GM_getValue` 직접 호출 금지).
+  - GM 저장소 접근은 `platform/storage.js`의 `createStore('<이름>')`만 쓴다(`GM_getValue` 직접 호출 금지). 예외: `client.js`는 설정 저장용으로 `GM_getValue`·`GM_setValue`를 `createClient`의 `storage`에 넘긴다(저장 키 `<명령어 name>`·`common:<id>`와 겹치는 `createStore` 이름을 쓰지 않는다).
   - 콘솔 출력은 `platform/log.js`(`log`, `error`)만 쓴다(`console.*` 직접 호출 금지).
   - `__BUILD_VERSION__`, `__DEBUG_BUILD__` 사용 파일 상단에 `/* global ... */`를 선언하고, 디버그 전용 코드는 `if (__DEBUG_BUILD__)`로 감싼다.
 - **Shadow DOM 및 UI**: 사이트 위 UI는 Shadow DOM 안에 만들고 스타일은 `?inline`으로 주입한다. 호스트에는 반드시 `stopKeyLeaks(host, onKeyDown)`(`platform/dom.js`), `THEME_CSS`, `client.isDark()`, `client.hostAttribute`를 적용한다. `stopKeyLeaks`가 window capture에서 키 이벤트를 끊으므로 Shadow DOM 내부 요소에 keydown을 붙이지 말고 `onKeyDown`에서 `e.composedPath()[0]`로 분기한다.
@@ -80,7 +83,7 @@ main은 client·settings·features를 쓴다
 
 ## 테스트 선택 기준 및 사이트 보호
 
-- **검증 기준**: 기능·명령어·연결 순서를 수정했으면 `pnpm dev:test`를 띄운 뒤 `pnpm browser:test` (`basic`·`scenarios`)를 Chrome·Firefox 두 브라우저(`--firefox`)로 돌린다. 단순 로드·오류 확인은 `pnpm browser:check`를 쓴다.
+- **검증 기준**: 명령어·설정·연결 순서를 수정했으면 `pnpm dev:test`를 띄운 뒤 `pnpm browser:test` (`basic`·`settings`·`scenarios`)를 Chrome·Firefox 두 브라우저(`--firefox`)로 돌린다. 단순 로드·오류 확인은 `pnpm browser:check`를 쓴다.
 - **유닛 테스트**: `src/` 코드를 고쳤으면 `pnpm test`를 돌린다. 테스트는 대상 옆에 `<파일>.test.js`로 두고, 검색·계산·파싱처럼 브라우저 없이 확인할 수 있는 로직을 고치거나 추가하면 테스트도 함께 고친다.
   - `$`(GM API)는 `tools/test/gm-mock.js`로 바뀐다(`resetGM()`로 비우고, `setXhrHandler`로 응답을 정하고, `emitRemoteChange`로 다른 탭의 변경을 흉내 낸다). DOM이 필요하면 파일 맨 위에 `// @vitest-environment happy-dom`을 적는다.
   - `client.js`를 가져오는 파일은 `vi.mock('…/client.js')`로 막는다. happy-dom은 중첩 표의 `rows`·`cells`를 브라우저와 다르게 세므로 그런 경우는 브라우저 테스트로 확인한다.
@@ -98,4 +101,4 @@ main은 client·settings·features를 쓴다
 - **사용자 검토용 detached HEAD**: 다른 워크트리 브랜치를 메인 폴더에서 확인할 때만 `git switch --detach <브랜치>`를 쓴다. 에이전트는 확인 요청 전 작업을 커밋하고 명령을 안내하며, detached 상태에서 수정·커밋하지 않는다.
 - **테스트 브라우저 락**: `tools/browser/lock.mjs`가 브라우저(Chrome·Firefox)별 락을 건다. 타 워크트리가 잡고 있으면 다른 브라우저(`--firefox`)를 쓰거나 대기한다(`AHA_LOCK_STEAL=1`은 종료 확인 후에만 사용).
 - **Apps Script(`gas/`)**: **`gas/`는 한 번에 한 세션만 수정한다.** 변경은 하위 호환(리소스·필드 추가)으로 유지하고, `pnpm gas:deploy`의 동시 작업 체크를 우회(`--force`)하지 않는다.
-- **머지 충돌 방지**: 공용 파일(`features/members/`, `platform/`, `settings/` 등) 변경은 먼저 작은 브랜치로 `main`에 넣고 다른 세션은 rebase한다. 스쿼시 머지 전 `main`을 rebase해 `src/features/index.js`·`FEATURE.md` 충돌을 해결한다.
+- **머지 충돌 방지**: 공용 파일(`common/`, `platform/`, `client.js` 등) 변경은 먼저 작은 브랜치로 `main`에 넣고 다른 세션은 rebase한다. 스쿼시 머지 전 `main`을 rebase해 `src/main.js`·`FEATURE.md` 충돌을 해결한다.

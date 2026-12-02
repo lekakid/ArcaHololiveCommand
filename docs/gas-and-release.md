@@ -23,7 +23,7 @@
   - `gas/<리소스>.js`: 리소스별 시트 읽기(예: `gas/members.js`). 상수·함수는 리소스 이름 접두어(`MEMBERS_SHEET_NAME`, `readMemberRows_`).
   - 시트 열은 위치가 아니라 헤더 이름으로 찾는다(`MEMBERS_COLUMNS` 등).
   - `apiResources_()`는 다른 파일 함수를 참조하므로 전역 상수 대신 함수로 둔다.
-- **클라이언트 호출**: 기능에서 `GM_xmlhttpRequest`를 직접 호출하지 않고 `src/server/gas.js`를 사용한다(`apiGet(resource)` 또는 캐시 포함 `loadResource(resource, { parse, onData })`). 동시 호출은 `inflight` 맵으로 합쳐진다.
+- **클라이언트 호출**: 명령어에서 `GM_xmlhttpRequest`를 직접 호출하지 않고 `src/server/gas.js`를 사용한다(`apiGet(resource)` 또는 캐시 포함 `loadResource(resource, { parse, onData })`). 동시 호출은 `inflight` 맵으로 합쳐진다.
 - **새 리소스 추가 순서**: `gas/<리소스>.js` 작성 → `apiResources_()` 등록(시트 사용 시 `sheets`에 시트 이름 기재해 `onEdit` 캐시 무효화 연동) → `pnpm gas:deploy` → 클라이언트에서 `loadResource('<리소스>', …)` 호출. 배포 직후 자동 검증하려면 `tools/gas-deploy.sh`의 `CHECK_RESOURCES`에도 추가한다.
 
 ## `gas:*` 명령어

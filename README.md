@@ -19,7 +19,7 @@
 1. 아카커맨드: <https://github.com/ArcaCommand/arca-command-core/releases/latest/download/ArcaCommand.user.js>
 2. 홀로라이브 커맨드: <https://github.com/lekakid/ArcaHololiveCommand/releases/latest/download/HololiveCommand.user.js>
 
-아카커맨드가 없으면 페이지 아래에 설치 안내가 뜬다. 기능마다 켜고 끄는 설정은 Tampermonkey 메뉴의 `설정`이나 `/settings`로 연다.
+아카커맨드가 없으면 페이지 아래에 설치 안내가 뜬다. 명령어마다 켜고 끄는 설정·세부 설정은 Tampermonkey 메뉴의 `설정`이나 `/settings`로 연다.
 
 ## 프로젝트 구성
 
@@ -27,7 +27,7 @@
 
 | 경로 | 역할 |
 | --- | --- |
-| `src/` | 유저스크립트: 진입점(`main.js`), 아카커맨드 클라이언트(`client.js`), 기능(`features/`), 설정 값(`settings/`), 서버 호출(`server/`). 헤더는 `userscript.meta.js`, 빌드 설정은 `vite.config.js` |
+| `src/` | 유저스크립트: 진입점(`main.js`), 아카커맨드 클라이언트·설정 저장(`client.js`), 명령어(`commands/`), 공통 설정(`common/`), 서버 호출(`server/`). 헤더는 `userscript.meta.js`, 빌드 설정은 `vite.config.js` |
 | `gas/` | 구글 스프레드시트에 연결된 Apps Script 백엔드 코드 (clasp로 동기화) |
 | `.clasp.json` | clasp 프로젝트 설정 |
 | `tools/browser/` | 실제 페이지에서 확인하는 테스트 브라우저 도구 (전용 Chrome·Firefox 프로필, puppeteer-core) |
@@ -74,7 +74,7 @@ pnpm dev:test                    # 테스트용 개발 서버 (3201부터 빈 �
 pnpm browser:chrome start        # 테스트 Chrome 띄우기 (Firefox는 browser:firefox)
 pnpm browser:install             # 테스트 서버의 스크립트를 Tampermonkey에 설치 (--firefox, --only=<id>)
 pnpm browser:check               # 채널을 열어 스크립트 로그·오류 출력
-pnpm browser:test                # 홀로라이브 커맨드의 기능을 테스트 (basic | scenarios)
+pnpm browser:test                # 홀로라이브 커맨드의 기능을 테스트 (basic | settings | scenarios)
 pnpm browser:stop                # 테스트 브라우저 닫기
 ```
 

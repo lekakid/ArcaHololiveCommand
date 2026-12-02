@@ -1,6 +1,6 @@
 # 화면(UI) 가이드라인
 
-사이트 위에 띄우는 화면(팔레트·피커·설정 화면·토스트·대화문 에디터 등)의 구현 규칙이다. 아카커맨드와 그것을 쓰는 스크립트가 같은 규칙을 따르며, 이 저장소의 대화문 명령어(`/d`, [src/features/dialogue-command/](../src/features/dialogue-command/))가 기준 구현이다.
+사이트 위에 띄우는 화면(팔레트·피커·설정 화면·토스트·대화문 에디터 등)의 구현 규칙이다. 아카커맨드와 그것을 쓰는 스크립트가 같은 규칙을 따르며, 이 저장소의 대화문 명령어(`/d`, [src/commands/dialogue/](../src/commands/dialogue/))가 기준 구현이다.
 
 Shadow DOM 생성과 `stopKeyLeaks` 키 차단 규약은 [AGENTS.md](../AGENTS.md)의 빌드·코드 규칙을 따른다.
 
