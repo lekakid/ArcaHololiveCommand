@@ -7,7 +7,7 @@
 | 경로 | 역할 |
 | --- | --- |
 | `src/main.js` | 진입점: `setupClientMenu`·`setupClientNotice` → `COMMANDS`를 차례로 등록(한 명령어의 오류가 다른 등록을 막지 않음) → `client.ready` 뒤 로드 로그 |
-| `src/client.js` | 아카커맨드 클라이언트(`createClient`: `storage`·`placeLabels`·`common`)와 `PAGE` export |
+| `src/client.js` | 아카커맨드 클라이언트(`createClient`: `storage`·`common`)와 `PAGE` export |
 | `src/commands/<이름>.js` | 명령어 하나. `export default function <이름>Command(signal)`이 `client.registerCommand`를 부른다 |
 | `src/commands/<이름>/` | 그 명령어만 쓰는 내부 모듈·`style.css`·테스트 (필요할 때만) |
 | `src/common/<id>/` | 공통 설정 섹션(`index.js`)과 명령어가 함께 쓰는 데이터·함수(`api.js`) |
@@ -101,7 +101,7 @@ export default function emojiCommand(signal) {
 
 - 콜백(`suggest`·`enter`·`pick`·`run`·`picture`·`actions[].run`)은 이 스크립트에서 실행되고 아카커맨드가 메시지로 호출한다(`command/bridge.js`). **후보(`Candidate`)·`value`·결과는 JSON 직렬화 가능 값만** 쓴다(함수·DOM·Map 금지, `value` 참조 동일성 기대 금지). `suggest`는 Promise 반환 가능.
 - **입력 필드의 키를 명령어에서 직접 받지 않는다.** 키·한글 조합·직접 친 `/`·옵션 바·목록·그리드·2단계·텍스트 치환은 엔진(`command/field/index.js`)이 담당한다. 없는 동작이 필요하면 엔진 스펙을 확장한다.
-- `places`: `body`(본문 등 HTML 필드), `comment`(댓글창 등 텍스트 필드), `palette`(명령어 팔레트). 설정 화면의 `쓸 수 있는 곳`도 이것으로 보인다(이름은 `client.js`의 `placeLabels`).
+- `places`: `body`(본문 등 HTML 필드), `comment`(댓글창 등 텍스트 필드), `palette`(명령어 팔레트). 설정 화면의 `쓸 수 있는 곳`도 이것으로 보인다(이름·풀이는 아카커맨드가 정한다).
 - `description`(입력 필드 명령어 목록 설명), `paletteDescription`(팔레트 전용 설명), `glyph`(목록 이모지).
 - `usage`: 입력 필드에서 이름을 끝까지 쳤을 때 상태 표시줄에 보일 사용법. `args`가 앞에 붙어 표시되므로(`command-line.js`의 `usageText`) `<이름>` 같은 표기를 중복해 적지 않고 그 외 안내(`Enter 그리드 피커` 등)만 적는다. 팔레트에서는 숨겨진다.
 - **자동 완성**: 인자 없이 Enter로만 실행(`/d`·`/settings`)은 `noArgs: true`(이름 채우고 바로 `enter`), 인자 없이도 되는 명령어(`/e`·`/tw` 그리드, `/cc` 기준 환율)는 `optionalArgs: true`(공백 없이 이름만 채움), 그 외에는 `/<이름> `까지 채워 인자를 잇게 한다. 플래그를 채울 때도 값 받는 플래그이거나 인자가 필수인 명령어일 때만 뒤에 공백을 넣는다. 팔레트 Tab도 `suggest`·`args`가 없으면 공백을 넣지 않는다.
