@@ -3,7 +3,7 @@ import { THEME_CSS, KEY_HINT_CSS, renderKeyHint } from 'arca-command-client';
 import { client } from '../../client.js';
 import { stopKeyLeaks } from '../../platform/dom.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
-import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../../common/members/api.js';
+import { loadPhoto, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';
 import { firstEmoji } from './dialogue.js';
 
 /** 졸업 멤버 포함 버튼의 학사모 아이콘 */
@@ -35,8 +35,11 @@ const GRADUATED_ICON =
  * - Ctrl+Enter: 본문에 넣기
  * - 멤버 필드의 이모지를 누르면: 화자 목록에서 이 줄의 화자를 고른다 (↑↓·Enter·숫자, Esc로 닫기).
  *   목록은 `멤버`(고른 멤버, 1~9)와 `기타`(이 대화문의 기타 화자 + `직접 입력…`, 0) 두 구역이다.
- * - 기타 화자: 멤버가 아닌 화자(매니저·리스너 등)를 그 줄에만 둔다. `직접 입력…`을 고르면 목록 안에 이모지·이름 칸이 열린다.
- *   이모지 칸을 누르면(Enter) 멤버 이모지 피커가 뜨고, 검색창에 이모지를 직접 넣으면 그 이모지를 쓴다. 고르지 않으면 👤.
+ * - 기타 화자: 멤버가 아닌 화자(매니저·리스너 등)를 그 줄에만 둔다. `직접 입력…`을 고르면 목록 안에 이모지·이름 칸이 열리고
+ *   리스너 피커(격자, 칸마다 리스너 이모지 + 리스너 이름)가 바로 뜬다. 리스너를 고르면 그 이모지(리스너 이모지, 없으면 멤버 이모지)와 이름을 채우고
+ *   이름 칸으로 가서 이어서 고친다. 이름은 칸이 비었거나 앞서 고른 리스너 이름 그대로일 때만 바꾼다(직접 쓴 이름은 둔다).
+ *   리스너는 리스너 이름·멤버 이름으로 찾는다. 검색창에 이모지를 직접 넣으면 그 이모지만 쓴다. Esc로 닫으면 👤인 채로 이름 칸으로 간다.
+ *   이모지 칸을 누르면(Enter) 리스너 피커를 다시 연다.
  *   기타 화자는 멤버 목록·순환에 들지 않고, 사진 대신 이모지로 넣는다. 기타 화자 줄의 F2(이름 누르기)는 그 줄의 이모지·이름을 고친다.
  * - 멤버 필드의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
  *   Enter로 정하고 Esc로 그만둔다. 비우고 Enter면 멤버 이름으로 돌아간다. 그 줄의 멤버를 바꾸면 표기 이름도 풀린다.
@@ -136,7 +139,8 @@ export class DialogueEditor {
     this.menuOthers = [];
     /**
      * 기타 화자의 이모지·이름 칸 (목록 안의 직접 입력, 또는 줄의 F2 고치기)
-     * @type {{ row: RowEl, inMenu: boolean, emoji: string, emojiButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null } | null}
+     * preset은 리스너 프리셋으로 이름 칸에 채운 이름 (그대로면 다른 멤버를 골랐을 때 바꾼다)
+     * @type {{ row: RowEl, inMenu: boolean, emoji: string, emojiButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null, preset?: string } | null}
      */
     this.otherEdit = null;
     /** 이모지 피커에 졸업 멤버도 보일지 */
@@ -278,9 +282,9 @@ export class DialogueEditor {
     this.emojiPicker = createMemberPicker(
       {
         name: 'dialogue-emoji-picker',
-        title: '기타 화자 이모지 선택',
-        placeholder: '멤버 이름으로 찾기 · 이모지 직접 입력 가능',
-        emptyText: '일치하는 멤버가 없습니다',
+        title: '기타 화자 리스너 선택',
+        placeholder: '리스너·멤버 이름으로 찾기 · 이모지 직접 입력 가능',
+        emptyText: '일치하는 리스너가 없습니다',
         listHint: () => [],
         toggles: [
           {
@@ -298,10 +302,11 @@ export class DialogueEditor {
       {
         onPick: (item) => {
           this.emojiPicker.close();
-          this.setOtherEmoji(item.emoji);
+          this.pickOtherPreset(item);
         },
+        // Esc로 닫으면 이름 칸으로 간다 (고르지 않고 이름만 쓸 때)
         onClose: (reason) => {
-          if (reason === 'escape') this.otherEdit?.emojiButton.focus();
+          if (reason === 'escape') this.focusOtherName();
         },
         onQuery: (q) => this.showEmojiCandidates(q),
       },
@@ -833,12 +838,14 @@ export class DialogueEditor {
     const box = Object.assign(document.createElement('div'), { className: 'other-form' });
     const fields = Object.assign(document.createElement('div'), { className: 'other-fields' });
     fields.append(emojiButton, input);
-    box.append(fields, Object.assign(document.createElement('div'), { className: 'other-note', textContent: '이모지 칸을 누르면 멤버 이모지에서 고른다 · 그대로 두면 👤' }));
+    box.append(fields, Object.assign(document.createElement('div'), { className: 'other-note', textContent: '이모지 칸을 누르면 리스너 목록을 다시 연다 · 그대로 두면 👤' }));
     add?.replaceWith(box);
     this.otherEdit = { row, inMenu: true, emoji: OTHER_EMOJI, emojiButton, input, box };
     this.placeMenu();
     input.focus();
     this.showOtherHint();
+    // 리스너 격자 피커를 먼저 띄운다. 고르면(또는 Esc면) 이름 칸으로 이어진다
+    this.openEmojiPicker();
   }
 
   /** 기타 화자 줄의 이모지·이름을 그 줄의 화자 칸에서 고친다 (F2) @param {RowEl} row */
@@ -855,7 +862,9 @@ export class DialogueEditor {
     pick.before(emojiButton);
     nameButton.after(input);
     who.classList.add('editing');
-    this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, emojiButton, input, box: null };
+    // 지금 이름이 어느 멤버의 리스너 이름이면 프리셋으로 채운 것으로 보아, 다른 멤버를 고르면 이름도 바꾼다
+    const preset = this.getMembers().some((m) => m.fans?.includes(speaker.name)) ? speaker.name : undefined;
+    this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, emojiButton, input, box: null, preset };
     input.focus();
     input.select();
     this.showOtherHint();
@@ -948,14 +957,17 @@ export class DialogueEditor {
     this.showEmojiCandidates('');
   }
 
-  /** 이모지 피커 후보: 검색어에 이모지가 있으면 그 이모지, 아니면 멤버 (검색어가 없으면 기수·유닛 그룹 + 기본 아이콘) @param {string} q */
+  /**
+   * 리스너 피커 후보: 검색어에 이모지가 있으면 그 이모지, 아니면 리스너 (검색어가 없으면 기수·유닛 그룹 + 기본 아이콘)
+   * @param {string} q
+   */
   showEmojiCandidates(q) {
     const raw = firstEmoji(q);
     if (raw) {
       this.emojiPicker.setResults([{ item: { emoji: raw }, name: '이 이모지 쓰기', label: `${raw} 이 이모지 쓰기` }]);
       return;
     }
-    const index = this.getIndexOf(this.emojiGraduated);
+    const index = this.listenerIndex();
     if (q.trim()) this.emojiPicker.setResults(search(index, q));
     else {
       const fallback = { item: { emoji: OTHER_EMOJI }, name: '기본 아이콘', label: `${OTHER_EMOJI} 기본 아이콘` };
@@ -963,13 +975,59 @@ export class DialogueEditor {
     }
   }
 
-  /** 이모지 피커에서 고른 이모지를 기타 화자 칸에 둔다 @param {string} emoji */
+  /**
+   * 리스너 피커의 후보. 리스너 이름이 있는 멤버마다 대표 리스너 하나를 한 칸으로 만든다
+   * (칸 이름은 리스너 이름, 이모지는 리스너 이모지·없으면 멤버 이모지). 멤버 이름·별명과 다른 리스너 이름으로도 찾는다.
+   * 이름·이모지가 같은 리스너(후와와·모코코의 러피언즈)는 한 칸으로 합친다. 졸업 멤버는 버튼(-g)을 켰을 때만
+   */
+  listenerIndex() {
+    /** @type {Map<string, { ko: string, en: string, aliases: string[], units: string[], emoji: string, fans: string[] }>} */
+    const listeners = new Map();
+    for (const { item: m } of this.getIndexOf(this.emojiGraduated)) {
+      const [fan, ...rest] = m.fans ?? [];
+      if (!fan) continue;
+      const emoji = m.fansEmoji || m.emoji;
+      const names = [...rest, m.ko, m.en, ...m.aliases].filter(Boolean);
+      const key = `${fan}\n${emoji}`;
+      const same = listeners.get(key);
+      if (same) same.aliases.push(...names.filter((n) => !same.aliases.includes(n)));
+      else listeners.set(key, { ko: fan, en: '', aliases: names, units: m.units, emoji, fans: [fan] });
+    }
+    return buildIndex([...listeners.values()]);
+  }
+
+  /** 기타 화자 칸의 이름 칸으로 가서 고치게 한다 (글자를 모두 골라 둔다) */
+  focusOtherName() {
+    const input = this.otherEdit?.input;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }
+
+  /**
+   * 리스너 피커에서 고른 것을 기타 화자 칸에 둔다. 리스너면 그 이모지와 리스너 이름, 이모지(직접 넣은 것·기본 아이콘)면 이모지만
+   * @param {{ emoji: string, fans?: string[] }} item
+   */
+  pickOtherPreset(item) {
+    const ed = this.otherEdit;
+    if (!ed) return;
+    const fan = item.fans?.[0] ?? '';
+    // 이름 칸이 비었거나 앞서 프리셋으로 채운 그대로일 때만 바꾼다 (직접 쓴 이름은 두고, 리스너가 없는 멤버면 이모지만)
+    const current = ed.input.value.trim();
+    if (fan && (!current || current === ed.preset)) {
+      ed.input.value = fan;
+      ed.preset = fan;
+    }
+    this.setOtherEmoji(item.emoji);
+  }
+
+  /** 기타 화자 칸의 이모지를 바꾸고 이름 칸으로 간다 @param {string} emoji */
   setOtherEmoji(emoji) {
     const ed = this.otherEdit;
     if (!ed || !emoji) return;
     ed.emoji = emoji;
     ed.emojiButton.replaceChildren(photoGlyph('', emoji));
-    ed.input.focus();
+    this.focusOtherName();
   }
 
   apply() {

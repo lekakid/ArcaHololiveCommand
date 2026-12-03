@@ -310,7 +310,7 @@ await withBrowser(async (browser) => {
     const g2 = await dialoguePicker();
     check('대화문 피커 빈 곳을 누른 뒤에도 -g + Enter', g2?.pressed === 'false', `${g1?.pressed} → ${g2?.pressed}`);
 
-    // 2단계의 기타 화자: 줄의 화자 목록(F3) → 0(직접 입력) → 이모지 피커에 이모지를 넣어 고르고 → 이름 + Enter
+    // 2단계의 기타 화자: 줄의 화자 목록(F3) → 0(직접 입력)이면 리스너 피커가 바로 뜬다 → 이모지를 넣어 고르고 → 이름 칸에서 이름 + Enter
     const dialogueRows = () =>
       page.evaluate(() =>
         Array.from(document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelectorAll('.row'), (row) => ({
@@ -346,16 +346,13 @@ await withBrowser(async (browser) => {
     await page.keyboard.press('0');
     await sleep(800);
     const defaultGlyph = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-emoji')?.innerHTML ?? '');
-    await page.keyboard.press('Tab'); // 이름 → 이모지 버튼
-    await page.keyboard.press('Enter');
-    await sleep(600);
     const emojiPicker = () =>
       page.evaluate(() => {
         const p = document.querySelector('[data-arca-command="dialogue-emoji-picker"]')?.shadowRoot?.querySelector('.picker');
         return p && !p.hidden ? Array.from(p.querySelectorAll('[role="option"]'), (o) => o.textContent.trim()) : null;
       });
     const ep0 = await emojiPicker();
-    check('이모지 칸 Enter → 멤버 이모지 피커', !!ep0 && ep0.length > 10 && ep0.some((o) => o.includes('기본 아이콘')), `${ep0?.length} ${ep0?.slice(0, 3).join(' | ')}`);
+    check('직접 입력 → 리스너 피커가 바로 뜬다 (칸 이름은 리스너)', !!ep0 && ep0.length > 10 && ep0.some((o) => o.includes('기본 아이콘')) && ep0.some((o) => o.includes('노우사기')) && !ep0.some((o) => o.includes('우사다 페코라')), `${ep0?.length} ${ep0?.slice(0, 3).join(' | ')}`);
     await page.keyboard.type('🐰');
     await sleep(400);
     const ep1 = await emojiPicker();
@@ -399,6 +396,23 @@ await withBrowser(async (browser) => {
     check('화자 목록의 기타 구역에 쓴 기타 화자', others.join(',') === '스태프', others.join(','));
     await page.keyboard.press('Escape');
     await sleep(300);
+    // 리스너 프리셋: 직접 입력의 리스너 피커에서 멤버 이름으로 찾아 고르면 이름 칸이 그 리스너 이름으로 채워진다 (시트 `리스너` 열)
+    await page.keyboard.press('F3');
+    await sleep(300);
+    await page.keyboard.press('0');
+    await sleep(800);
+    await page.keyboard.type('페코라');
+    await sleep(400);
+    await page.keyboard.press('Enter');
+    await sleep(400);
+    const presetName = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-name')?.value ?? '');
+    const nameFocused = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.activeElement?.className ?? '');
+    check('리스너를 고르면 리스너 이름을 채우고 이름 칸으로', !!presetName && !presetName.includes('페코라') && nameFocused === 'other-name', `${presetName} (${nameFocused})`);
+    await page.keyboard.press('Enter');
+    await sleep(500);
+    const r5 = await dialogueRows();
+    const last = r5.find((r, i) => i > 0 && r.other && r.name === presetName);
+    check('리스너 프리셋 → 그 줄의 기타 화자', !!last, JSON.stringify(r5.map((r) => [r.other, r.name])));
     // 넣지 않고 버린다 (프로필 사진 올리기는 사이트 쓰기라 하지 않는다)
     await page.keyboard.press('Escape');
     await sleep(300);
