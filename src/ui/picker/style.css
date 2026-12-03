@@ -88,6 +88,57 @@
   color: var(--acc-active-fg);
 }
 
+/* ---------- 옵션 바 (목록과 상태 표시줄 사이) ----------
+   아카커맨드 피커의 옵션 줄(command/ui/flag-line.css)과 같은 모양. 앞 글자(`옵션`)와 칩을 한 줄에 둔다 */
+.flags {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--acc-border);
+  font-size: 11px;
+}
+
+.flags[hidden] {
+  display: none;
+}
+
+.flags .label {
+  color: var(--acc-sub);
+}
+
+.flags .chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.flags .flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--acc-border);
+  border-radius: 4px;
+  color: var(--acc-fg);
+  font-family: ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.flags .flag.on {
+  border-color: transparent;
+  background: var(--acc-hover);
+  color: var(--acc-active);
+}
+
+.flags .flag.on::before {
+  content: '✓';
+}
+
 .status {
   min-height: 1.4em;
   line-height: 18px;

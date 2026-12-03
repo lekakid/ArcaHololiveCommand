@@ -21,11 +21,13 @@ import { twemoji } from '../twemoji.js';
  *   피커를 띄운 쪽의 화면을 누르면서 피커는 그대로 둘 때 쓴다 (예: 대화문 에디터의 멤버 칩)
  * @property {PickerToggle[]} [toggles]  full 모드 검색창 안 오른쪽 끝에 둘 아이콘 켜기/끄기 버튼 (예: 대화문 에디터의 졸업 멤버 포함)
  *
- * 피커의 켜기/끄기 버튼. 누르거나 Alt+key로 바꾼다. 값은 피커를 띄운 쪽이 들고, 바뀐 값에 맞게 후보를 다시 넣는다
+ * 피커의 켜기/끄기 버튼. 누르거나, 검색창에 명령어 플래그처럼 `-<flag>`를 치고 Enter로 바꾼다.
+ * 목록과 상태 표시줄 사이의 옵션 바(아카커맨드 피커의 옵션 줄과 같은 모양)에 `-<flag>` 칩을 보이고, 켜져 있으면 ✓ 칩으로 보인다.
+ * 키 단축키는 두지 않는다 (Alt·Ctrl+글자는 Windows 전역 단축키·브라우저 단축키와 겹치기 쉽다). 값은 피커를 띄운 쪽이 들고, 바뀐 값에 맞게 후보를 다시 넣는다
  * @typedef {object} PickerToggle
  * @property {string} label  버튼 이름. 글자는 보이지 않고 마우스를 올린 풍선 도움말·접근성 이름·상태 표시줄 키 안내에 쓴다 (예: '졸업 멤버 포함')
  * @property {string} icon   버튼에 그릴 SVG 문자열 (stroke·fill은 currentColor)
- * @property {string} key    Alt와 함께 누를 영문 글자 (예: 'g'). 한글 입력 중에도 되도록 자판 위치(e.code)로 본다
+ * @property {string} flag   검색창에 `-`와 함께 칠 영문 글자 하나 (예: 'g'). 같은 뜻의 명령어 플래그와 맞춘다 (/e -g)
  * @property {() => boolean} get  지금 켜져 있는지
  * @property {(on: boolean) => void} set  눌러서 바뀐 값
  *
@@ -93,6 +95,7 @@ export class Picker {
           <div class="toggles"></div>
         </div>
         <div class="body" role="listbox"></div>
+        <div class="flags" hidden></div>
         <div class="status"></div>
       </div>`;
     this.panel = root.querySelector('.picker');
@@ -101,13 +104,15 @@ export class Picker {
     this.status = root.querySelector('.status');
     this.searchBox = /** @type {HTMLElement} */ (root.querySelector('.search-box'));
     this.toggleBar = /** @type {HTMLElement} */ (root.querySelector('.toggles'));
+    /** 옵션 바: 켜기/끄기 버튼의 `-<flag>` 칩 */
+    this.flagBar = /** @type {HTMLElement} */ (root.querySelector('.flags'));
     /** @type {PickerToggle[]} */
     this.toggles = this.options.toggles ?? [];
     this.toggleButtons = this.toggles.map((t) => {
       const button = el('button', 'toggle');
       button.type = 'button';
       button.tabIndex = -1;
-      button.title = `${t.label} (Alt+${t.key.toUpperCase()})`;
+      button.title = `${t.label} (-${t.flag} + Enter)`;
       button.setAttribute('aria-label', t.label);
       button.innerHTML = t.icon;
       return button;
@@ -151,14 +156,6 @@ export class Picker {
     // 피커 안의 키 입력이 사이트·다른 확장의 단축키로 새지 않게 window에서 먼저 받는다.
     // 그래서 검색창의 keydown도 검색창이 아니라 여기서 처리한다 (platform/dom.js 설명 참고)
     this.releaseKeys = stopKeyLeaks(this.host, (e) => {
-      if (this.mode === 'full' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        const i = this.toggles.findIndex((t) => e.code === `Key${t.key.toUpperCase()}`);
-        if (i >= 0) {
-          e.preventDefault();
-          this.flip(i);
-        }
-        return;
-      }
       if (e.composedPath()[0] === this.input && !e.ctrlKey && !e.altKey && !e.metaKey) keys.onKeyDown(e);
     });
 
@@ -193,9 +190,24 @@ export class Picker {
     this.focusInput();
   }
 
-  /** 켜기/끄기 버튼에 지금 값을 보인다 */
+  /** 검색창에 친 것이 켜기/끄기 버튼의 `-<flag>`이면 그 버튼의 번호, 아니면 -1 */
+  typedToggle() {
+    const q = this.input.value.trim().toLowerCase();
+    return this.toggles.findIndex((t) => q === `-${t.flag}`);
+  }
+
+  /** 켜기/끄기 버튼과 옵션 바에 지금 값을 보인다 */
   renderToggles() {
     this.toggles.forEach((t, i) => this.toggleButtons[i].setAttribute('aria-pressed', String(t.get())));
+    const chips = el('div', 'chips');
+    chips.append(
+      ...this.toggles.map((t) => {
+        const chip = el('span', t.get() ? 'flag on' : 'flag', `-${t.flag}`);
+        chip.title = t.label;
+        return chip;
+      }),
+    );
+    this.flagBar.replaceChildren(el('span', 'label', '옵션'), chips);
   }
 
   /** full 모드 검색창에 포커스를 둔다 */
@@ -241,6 +253,7 @@ export class Picker {
       this.mode = mode;
       this.panel.dataset.layout = mode === 'inline' ? 'list' : 'grid';
       this.searchBox.hidden = mode !== 'full';
+      this.flagBar.hidden = mode !== 'full' || !this.toggles.length;
       this.input.value = query;
       document.addEventListener('mousedown', this.onDocMouseDown, true);
       document.addEventListener('focusin', this.onDocFocusIn, true);
@@ -405,7 +418,11 @@ export class Picker {
   }
 
   renderStatus() {
-    if (!this.results.length) {
+    const toggle = this.typedToggle();
+    if (toggle >= 0) {
+      const t = this.toggles[toggle];
+      renderKeyHint(this.status, [['Enter', `${t.label} ${t.get() ? '끄기' : '켜기'}`]]);
+    } else if (!this.results.length) {
       renderKeyHint(this.status, this.options.emptyText);
     } else if (this.isList) {
       // 목록은 줄마다 이름이 보이므로 상태 표시줄에는 키 안내만 둔다
@@ -417,7 +434,6 @@ export class Picker {
         ['Enter', '첫 후보'],
         ['Tab', '후보 선택'],
         ['Esc', '닫기'],
-        ...this.toggles.map((t) => /** @type {[string, string]} */ ([`Alt+${t.key.toUpperCase()}`, t.label])),
       ]);
     }
   }
@@ -428,9 +444,18 @@ export class Picker {
       case 'Escape':
         this.close('escape');
         return true;
-      case 'Enter':
+      case 'Enter': {
+        // `-g` + Enter: 후보를 고르지 않고 켜기/끄기 버튼을 바꾼 뒤 검색어를 비운다
+        const toggle = this.typedToggle();
+        if (toggle >= 0) {
+          this.input.value = '';
+          this.flip(toggle);
+          this.handlers.onQuery('');
+          return true;
+        }
         this.pick();
         return true;
+      }
       case 'Tab':
         // 후보가 없어도 Tab이 피커 밖으로 포커스를 옮기지 않게 먹는다
         this.tab(shift);

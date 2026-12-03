@@ -279,38 +279,36 @@ await withBrowser(async (browser) => {
     await sleep(1500);
     const editor = await hostText(page, 'dialogue-editor');
     check('본문 /d → 대화문 에디터', !!editor && editor.length > 10, editor?.slice(0, 80));
-    // 멤버 피커의 졸업 멤버 포함 버튼: Alt+G로 켜면 버튼이 눌리고 후보가 늘어난다 (졸업 멤버가 있을 때)
+    // 멤버 피커의 졸업 멤버 포함 버튼: 검색창에 -g + Enter로 켜면 버튼이 눌리고 검색어는 비워지며 후보가 늘어난다 (졸업 멤버가 있을 때)
     const dialoguePicker = () =>
       page.evaluate(() => {
         const p = document.querySelector('[data-arca-command="dialogue-picker"]')?.shadowRoot?.querySelector('.picker');
         if (!p || p.hidden) return null;
         const t = p.querySelector('.toggle');
-        return { items: p.querySelectorAll('[role="option"]').length, pressed: t?.getAttribute('aria-pressed'), text: t?.title ?? '' };
+        return { items: p.querySelectorAll('[role="option"]').length, pressed: t?.getAttribute('aria-pressed'), text: t?.title ?? '', query: p.querySelector('.search').value, chip: p.querySelector('.flags .flag')?.className ?? '' };
       });
     const g0 = await dialoguePicker();
-    await page.keyboard.down('Alt');
-    await page.keyboard.press('KeyG');
-    await page.keyboard.up('Alt');
+    await page.keyboard.type('-g');
+    await page.keyboard.press('Enter');
     await sleep(400);
     const g1 = await dialoguePicker();
     check(
-      '대화문 피커 Alt+G → 졸업 멤버 포함',
-      g0?.pressed === 'false' && g1?.pressed === 'true' && g1.items >= g0.items,
-      `${g0?.text} ${g0?.items} → ${g1?.pressed} ${g1?.items}`,
+      '대화문 피커 -g + Enter → 졸업 멤버 포함',
+      g0?.pressed === 'false' && g0.chip === 'flag' && g1?.pressed === 'true' && g1.chip === 'flag on' && g1.query === '' && g1.items >= g0.items,
+      `${g0?.text} ${g0?.items} → ${g1?.pressed} ${g1?.chip} ${g1?.items}`,
     );
-    // 피커의 빈 곳(상태 표시줄)을 눌러도 검색창 포커스가 남아 Alt+G가 다시 듣는다
+    // 피커의 빈 곳(상태 표시줄)을 눌러도 검색창 포커스가 남아 -g + Enter가 다시 듣는다
     const statusAt = await page.evaluate(() => {
       const r = document.querySelector('[data-arca-command="dialogue-picker"]').shadowRoot.querySelector('.status').getBoundingClientRect();
       return { x: r.x + r.width - 4, y: r.y + r.height / 2 };
     });
     await page.mouse.click(statusAt.x, statusAt.y);
     await sleep(300);
-    await page.keyboard.down('Alt');
-    await page.keyboard.press('KeyG');
-    await page.keyboard.up('Alt');
+    await page.keyboard.type('-g');
+    await page.keyboard.press('Enter');
     await sleep(400);
     const g2 = await dialoguePicker();
-    check('대화문 피커 빈 곳을 누른 뒤에도 Alt+G', g2?.pressed === 'false', `${g1?.pressed} → ${g2?.pressed}`);
+    check('대화문 피커 빈 곳을 누른 뒤에도 -g + Enter', g2?.pressed === 'false', `${g1?.pressed} → ${g2?.pressed}`);
     await page.keyboard.press('Escape');
     await sleep(400);
     await page.keyboard.press('Escape');
