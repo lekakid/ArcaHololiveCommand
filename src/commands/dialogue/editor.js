@@ -48,7 +48,9 @@ const GRADUATED_ICON =
  *
  * @typedef {import('./dialogue.js').Line} Line
  * @typedef {{ id: string, emoji: string, name: string, other?: boolean }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름, other는 기타 화자인지
- * @typedef {HTMLDivElement & { speaker?: Speaker, label?: string }} RowEl  label은 그 줄에만 보일 표기 이름 (없으면 '')
+ * @typedef {HTMLDivElement & { speaker?: Speaker, label?: string }} RowEl
+ * @typedef {string | [string, string]} HintItem  글자, 또는 [키, 설명]
+ * @typedef {HintItem | { label: string, items: HintItem[] }} HintPart  안내문 한 칸, 또는 이름표를 단 묶음  label은 그 줄에만 보일 표기 이름 (없으면 '')
  */
 export class DialogueEditor {
   /**
@@ -744,8 +746,9 @@ export class DialogueEditor {
     this.menuRow = null;
     this.menu.hidden = true;
     this.menu.replaceChildren();
-    this.resetHint();
     if (refocus && row.isConnected) focusText(row, true);
+    // 안내는 포커스를 옮긴 뒤에 그린다 (포커스가 간 줄이 기타 화자인지에 따라 키가 다르다)
+    this.resetHint();
   }
 
   /** 목록에서 고른 멤버로 그 줄의 멤버를 바꾼다 @param {number} index */
@@ -902,6 +905,7 @@ export class DialogueEditor {
     }
     if (ed.inMenu) this.closeMenu(refocus);
     else if (refocus && ed.row.isConnected) focusText(ed.row, true);
+    this.resetHint();
   }
 
   /** 목록 안의 직접 입력을 그만두고 목록으로 돌아간다 */
@@ -1284,18 +1288,12 @@ export class DialogueEditor {
   }
 
   /**
-   * 꼬리의 안내문. 문자열, 또는 [키, 설명]·문자열을 섞은 목록 (키는 키 모양으로 그린다. `Ctrl+Enter`처럼 +로 이은 키는 나눠 그린다)
-   * @param {string | (string | [string, string])[]} parts @param {boolean} [warn]
+   * 꼬리의 안내문. 문자열, 또는 [키, 설명]·문자열·이름표를 단 묶음을 섞은 목록
+   * (키는 키 모양으로 그린다. `Ctrl+Enter`처럼 +로 이은 키는 나눠 그린다. 묶음은 이름표와 함께 한 덩어리로 보인다)
+   * @param {string | HintPart[]} parts @param {boolean} [warn]
    */
   showHint(parts, warn = false) {
-    // [키, 설명]은 renderKeyHint로 키 모양을 그리고, 글자만인 것은 그대로 같은 묶음(.key-item)으로 둔다
-    const box = document.createElement('span');
-    const items = (typeof parts === 'string' ? [parts] : parts).map((part) => {
-      if (typeof part === 'string') return Object.assign(document.createElement('span'), { className: 'key-item', textContent: part });
-      renderKeyHint(box, [part]);
-      return /** @type {HTMLElement} */ (box.firstElementChild);
-    });
-    this.hint.replaceChildren(...items);
+    this.hint.replaceChildren(...renderHintParts(typeof parts === 'string' ? [parts] : parts));
     this.hint.classList.toggle('warn', warn);
   }
 
@@ -1314,14 +1312,18 @@ export class DialogueEditor {
       // 포커스가 있는 줄이 기타 화자면 순환 키 대신 고치기 키를 보인다
       const active = this.root.activeElement;
       const row = /** @type {RowEl | null} */ (active instanceof HTMLElement ? active.closest('.row') : null);
+      // 줄의 화자를 고치는 키와 대사를 쓰는 키를 묶음으로 나눠 보인다
       this.showHint([
-        ...(row?.speaker?.other
-          ? /** @type {[string, string][]} */ ([['F2', '기타 화자 고치기'], ['F3', '화자 목록']])
-          : /** @type {[string, string][]} */ ([['Shift+←→', '멤버 바꾸기'], ['F3', '화자 목록'], ['F2', '이름 고치기']])),
-        ['Tab', '줄 이동'],
-        ['Enter', '새 줄'],
-        ['Shift+Enter', '줄바꿈'],
-        ['Ctrl+Enter', this.nextButton.textContent],
+        {
+          label: '화자',
+          items: row?.speaker?.other
+            ? [['F2', '기타 화자 고치기'], ['F3', '화자 목록']]
+            : [['Shift+←→', '멤버 바꾸기'], ['F3', '화자 목록'], ['F2', '이름 고치기']],
+        },
+        {
+          label: '대사',
+          items: [['Tab', '줄 이동'], ['Enter', '새 줄'], ['Shift+Enter', '줄바꿈'], ['Ctrl+Enter', this.nextButton.textContent]],
+        },
       ]);
     }
   }
@@ -1368,6 +1370,27 @@ function focusText(row, toEnd = false) {
   ta.focus({ preventScroll: true });
   if (toEnd) ta.setSelectionRange(ta.value.length, ta.value.length);
   row.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * 안내문 칸들을 그린다. [키, 설명]은 renderKeyHint로 키 모양을 그리고, 글자만인 것은 그대로 같은 묶음(.key-item)으로 둔다
+ * @param {HintPart[]} parts @returns {HTMLElement[]}
+ */
+function renderHintParts(parts) {
+  const box = document.createElement('span');
+  return parts.map((part) => {
+    if (typeof part === 'string') return Object.assign(document.createElement('span'), { className: 'key-item', textContent: part });
+    if (!Array.isArray(part)) {
+      const group = Object.assign(document.createElement('span'), { className: 'hint-group' });
+      // 키는 이름표 오른쪽 칸 안에서만 줄을 바꾼다 (이름표 아래로 내려가지 않게)
+      const keys = Object.assign(document.createElement('span'), { className: 'hint-keys' });
+      keys.append(...renderHintParts(part.items));
+      group.append(Object.assign(document.createElement('span'), { className: 'hint-label', textContent: part.label }), keys);
+      return group;
+    }
+    renderKeyHint(box, [part]);
+    return /** @type {HTMLElement} */ (box.firstElementChild);
+  });
 }
 
 /** 대사 필드 높이를 글 줄 수에 맞춘다 @param {HTMLTextAreaElement} ta */

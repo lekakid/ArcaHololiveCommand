@@ -660,6 +660,38 @@ button.chip:focus-visible {
   margin-left: 0;
 }
 
+/* 이름표를 단 묶음 (대사 쓰기의 화자·대사 키). 줄이 바뀌어도 이름표와 키가 함께 움직이게 묶음 안에서 감싸고, 묶음은 이름표로만 구분한다 */
+.hint-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hint-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.hint-label {
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--acc-hover);
+  color: var(--acc-fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.hint .hint-group .key-item ~ .key-item {
+  margin-left: 0;
+}
+
 .hint.warn {
   color: var(--acc-warn);
 }
