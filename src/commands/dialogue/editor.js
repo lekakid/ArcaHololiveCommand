@@ -277,7 +277,7 @@ export class DialogueEditor {
       {
         name: 'dialogue-emoji-picker',
         title: '기타 화자 이모지 선택',
-        placeholder: '멤버 이름으로 찾기 · 이모지를 직접 넣어도 된다',
+        placeholder: '멤버 이름으로 찾기 · 이모지 직접 입력 가능',
         emptyText: '일치하는 멤버가 없습니다',
         listHint: () => [],
         toggles: [
