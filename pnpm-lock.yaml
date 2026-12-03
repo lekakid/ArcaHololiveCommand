@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       arca-command-client:
-        specifier: ^0.5.1
-        version: 0.5.1
+        specifier: ^0.5.2
+        version: 0.5.2
     devDependencies:
       '@google/clasp':
         specifier: ^3.4.1
@@ -769,8 +769,8 @@ packages:
     resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
     engines: {node: '>=12'}
 
-  arca-command-client@0.5.1:
-    resolution: {integrity: sha512-g8TdUHNOx1HeqytXZi/lG6QWfNZnIX+MtyPi2AunqCWL+5v9xTbuFWzt5FTeS3B2A/4StCH6048gxytA4efIbw==}
+  arca-command-client@0.5.2:
+    resolution: {integrity: sha512-bnNhVjWEto2lGuT1CFmsWZViJ5vvQPJ64bqm8qlumKrSv0UsArV1e1jXpiZ/GUKiyZZafn086CPWbn9oh33RPA==}
 
   array-find-index@1.0.2:
     resolution: {integrity: sha512-M1HQyIXcBGtVywBt8WVdim+lrNaK7VHp99Qt5pSNziXznKHViIBbXWtfRTpEFpF/c4FdfxNAsCCwPp5phBYJtw==}
@@ -2541,7 +2541,7 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
-  arca-command-client@0.5.1: {}
+  arca-command-client@0.5.2: {}
 
   array-find-index@1.0.2: {}
 
