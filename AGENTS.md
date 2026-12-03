@@ -102,6 +102,6 @@ main은 client·commands를 쓴다
 - **세션마다 git 워크트리 하나·기능 브랜치 하나**를 쓴다. 메인 작업 폴더는 `main`에 두고 브랜치를 바꾸거나 같은 파일을 동시 수정하지 않는다. 새 워크트리는 `pnpm install` 후 작업한다.
 - **사용자 검토용 detached HEAD**: 다른 워크트리 브랜치를 메인 폴더에서 확인할 때만 `git switch --detach <브랜치>`를 쓴다. 에이전트는 확인 요청 전 작업을 커밋하고 명령을 안내하며, detached 상태에서 수정·커밋하지 않는다.
   - 작업을 시작할 때 메인 폴더가 detached HEAD(`git branch --show-current` 결과가 빈 값)이면 사용자가 검토 중인 상태다. 그 폴더에서 수정하지 말고 새 워크트리·기능 브랜치를 만들어 작업한다(메인 폴더를 `main`으로 되돌리는 것은 사용자가 결정한다).
-- **테스트 브라우저 락**: `tools/browser/lock.mjs`가 브라우저(Chrome·Firefox)별 락을 건다. 타 워크트리가 잡고 있으면 다른 브라우저(`--firefox`)를 쓰거나 대기한다(`AHA_LOCK_STEAL=1`은 종료 확인 후에만 사용).
+- **테스트 브라우저 락**: `tools/browser/lock.mjs`가 브라우저(Chrome·Firefox)별 락을 건다. 타 워크트리가 잡고 있으면 다른 브라우저(`--firefox`)를 쓰거나 대기한다(`ACC_LOCK_STEAL=1`은 종료 확인 후에만 사용).
 - **Apps Script(`gas/`)**: **`gas/`는 한 번에 한 세션만 수정한다.** 변경은 하위 호환(리소스·필드 추가)으로 유지하고, `pnpm gas:deploy`의 동시 작업 체크를 우회(`--force`)하지 않는다.
 - **머지 충돌 방지**: 공용 파일(`common/`, `platform/`, `client.js` 등) 변경은 먼저 작은 브랜치로 `main`에 넣고 다른 세션은 rebase한다. 스쿼시 머지 전 `main`을 rebase해 `src/main.js`·`FEATURE.md` 충돌을 해결한다.
