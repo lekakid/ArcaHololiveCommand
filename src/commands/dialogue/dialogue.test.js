@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MARK, buildHtml, findAllDialogues, findDialogue, glyphCount, matchMembers, parseDialogue, photoCell, readPhotos } from './dialogue.js';
+import { MARK, buildHtml, findAllDialogues, findDialogue, firstEmoji, glyphCount, matchMembers, parseDialogue, photoCell, readPhotos } from './dialogue.js';
 
 /** @returns {import('./dialogue.js').Line} */
 const line = (over) => ({ id: '', emoji: '👯', name: '페코라', text: '안녕', ...over });
@@ -23,6 +23,23 @@ describe('glyphCount', () => {
     expect(glyphCount('👨‍👩‍👧')).toBe(1);
     expect(glyphCount('👯🔥')).toBe(2);
     expect(glyphCount('')).toBe(0);
+  });
+});
+
+describe('firstEmoji', () => {
+  it('글자 사이의 첫 이모지 하나만 (ZWJ·국기·키캡도 한 개)', () => {
+    expect(firstEmoji('🐰')).toBe('🐰');
+    expect(firstEmoji('토끼 🐰🔥')).toBe('🐰');
+    expect(firstEmoji('🧑‍💼 매니저')).toBe('🧑‍💼');
+    expect(firstEmoji('🇯🇵')).toBe('🇯🇵');
+    expect(firstEmoji('1️⃣')).toBe('1️⃣');
+    expect(firstEmoji('❤️')).toBe('❤️');
+  });
+
+  it('이모지가 없으면 빈 글자', () => {
+    expect(firstEmoji('페코라')).toBe('');
+    expect(firstEmoji('-g 123 #')).toBe('');
+    expect(firstEmoji('')).toBe('');
   });
 });
 
@@ -52,6 +69,16 @@ describe('buildHtml → parseDialogue', () => {
     const name = table.querySelector('td:last-child span').textContent;
     expect(name.startsWith(`페코라${MARK}`)).toBe(true);
     expect(parseDialogue(table)[0].name).toBe('페코라');
+  });
+
+  it('기타 화자 줄은 표시를 붙여 다시 기타 화자로 읽는다', () => {
+    const lines = [line({ id: 'usada-pekora' }), line({ other: true, emoji: '🧑‍💼', name: '매니저', text: '2시간만' })];
+    expect(parseDialogue(mount(lines))).toEqual(lines);
+  });
+
+  it('기타 화자 줄에 아이디가 있어도 넣지 않는다', () => {
+    const [parsed] = parseDialogue(mount([line({ id: 'usada-pekora', other: true })]));
+    expect(parsed).toMatchObject({ id: '', other: true });
   });
 
   it('이모지가 여러 글자면 작은 글자로', () => {
@@ -212,6 +239,11 @@ describe('matchMembers', () => {
   it('이름이 같은 멤버가 여럿이거나 아이디 없는 멤버뿐이면 그대로', () => {
     const lines = [line({ name: '같은이름' }), line({ name: '아이디없음' })];
     expect(matchMembers(lines, members)).toEqual(lines);
+  });
+
+  it('기타 화자 줄은 이름이 같은 멤버가 있어도 그대로', () => {
+    const l = line({ other: true, name: '우사다 페코라', emoji: '🐇' });
+    expect(matchMembers([l], members)).toEqual([l]);
   });
 
   it('아이디가 있는데 목록에 없으면 이름으로 찾지 않고 그대로', () => {

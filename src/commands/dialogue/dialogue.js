@@ -7,7 +7,7 @@
  * 글을 고칠 때 다시 편집할 수 있도록, 이름 뒤에 보이지 않는 글자(U+2063 INVISIBLE SEPARATOR)를 표시로 붙인다.
  * 저장 뒤에도 남는 것을 확인했다(U+200B는 지워진다). 알아볼 때는 이 표시와 표의 style을 함께 본다.
  * 표시 바로 뒤에는 멤버 아이디(members/index.js의 Member.id)를 태그 글자(U+E0000 + ASCII 코드, 보이지 않는 글자)로 붙인다.
- * 이름이 바뀌어도 다시 고칠 때 같은 멤버로 알아보기 위해서다. 태그 글자는 앞 글자에 붙는 글자라 표시와 한 덩어리가 되어
+ * 이름이 바뀌어도 다시 고칠 때 같은 멤버로 알아보기 위해서다. 멤버가 아닌 화자(기타 화자) 줄은 아이디 대신 `!` 태그 글자 하나를 붙인다. 태그 글자는 앞 글자에 붙는 글자라 표시와 한 덩어리가 되어
  * 에디터에서 커서가 한 번에 지나간다. 저장 뒤에도 남는 것을 확인했다(이미지의 alt·title 속성은 지워진다).
  * 멤버 칸에는 이모지 대신 프로필 사진(아카라이브에 올린 이미지, <img>)을 둘 수 있다. 사이트가 저장할 때 이미지의 alt를 지우므로,
  * alt가 없는 이미지를 프로필 사진으로 본다(글 보기에서 복사한 twemoji 이미지는 alt가 이모지다).
@@ -44,7 +44,8 @@ const STYLE = {
 /**
  * 대화문 한 줄
  * @typedef {object} Line
- * @property {string} id     멤버 아이디 (모르면 '')
+ * @property {string} id     멤버 아이디 (모르면 '', 기타 화자는 '')
+ * @property {boolean} [other] 멤버가 아닌 화자(기타 화자)인지
  * @property {string} emoji  멤버 이모지
  * @property {string} name   보일 이름
  * @property {string} text   대사 (줄바꿈은 \n)
@@ -56,13 +57,22 @@ const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : 
 /** 보이는 글자 수 (ZWJ 이모지는 하나로 센다) */
 export const glyphCount = (s) => (segmenter ? Array.from(segmenter.segment(s)).length : [...s].length);
 
+/**
+ * 글자에서 첫 이모지 (ZWJ·국기·키캡 이모지는 한 개로). 없으면 ''
+ * @param {string} s
+ */
+export function firstEmoji(s) {
+  const parts = segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : [...s];
+  return parts.find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(g)) ?? '';
+}
+
 /** @param {Line[]} lines */
 export function buildHtml(lines) {
   const rows = lines
     .map(
       (l) =>
         `<tr>${l.photo ? photoCell(l.photo) : emojiCell(l.emoji)}` +
-        `<td style="${STYLE.body}"><span style="${STYLE.name}">${escapeHtml(l.name)}${MARK}${encodeId(l.id)}</span><br>` +
+        `<td style="${STYLE.body}"><span style="${STYLE.name}">${escapeHtml(l.name)}${MARK}${l.other ? OTHER_TAG : encodeId(l.id)}</span><br>` +
         `<span style="${STYLE.bubble}">${escapeHtml(l.text).replace(/\n/g, '<br>')}</span></td></tr>`,
     )
     .join('');
@@ -149,8 +159,10 @@ export function parseDialogue(table) {
     // 말풍선은 배경색이 있는 span. 없으면(에디터가 바꿨으면) 이름 뒤의 마지막 span
     const bubble = spans.find((s) => s !== name && s.style.backgroundColor) ?? spans.find((s) => s !== name && !s.contains(name));
     const rawName = name ? readText(name) : '';
+    const other = isOther(rawName);
     return {
-      id: decodeId(rawName),
+      id: other ? '' : decodeId(rawName),
+      ...(other && { other: true }),
       emoji: readText(emojiCell).trim(),
       name: clean(rawName),
       text: bubble ? clean(readText(bubble)) : '',
@@ -161,7 +173,7 @@ export function parseDialogue(table) {
 /**
  * 읽은 줄의 멤버를 지금 멤버 목록에 맞춘다. 아이디로 찾고, 아이디가 없는 줄(아이디를 넣기 전에 만든 대화문)은
  * 이름이 같은 멤버가 하나뿐일 때 그 멤버로 본다. 찾으면 이모지를 지금 것으로 바꾸고 아이디를 채운다. 못 찾으면 그대로 둔다.
- * 이름은 대화문에 적힌 그대로 둔다: 에디터에서 바꾼 표기 이름일 수 있기 때문이다.
+ * 이름은 대화문에 적힌 그대로 둔다: 에디터에서 바꾼 표기 이름일 수 있기 때문이다. 기타 화자 줄은 그대로 둔다.
  * @param {Line[]} lines
  * @param {import('../../common/members/api.js').Member[]} members
  * @returns {Line[]}
@@ -169,6 +181,7 @@ export function parseDialogue(table) {
 export function matchMembers(lines, members) {
   const nameOf = (m) => m.ko || m.en;
   return lines.map((l) => {
+    if (l.other) return l; // 기타 화자는 멤버와 이름이 같아도 멤버로 보지 않는다
     let m = l.id ? members.find((x) => x.id === l.id) : undefined;
     if (!m && !l.id) {
       const same = members.filter((x) => x.id && nameOf(x) === l.name);
@@ -203,6 +216,15 @@ const TAG_RE = /[\u{E0000}-\u{E007F}]/gu;
 
 /** 아이디를 태그 글자로 바꾼다. 없거나 형식이 틀리면 '' @param {string} id */
 const encodeId = (id) => (ID_RE.test(id) ? [...id].map((c) => String.fromCodePoint(TAG_BASE + c.charCodeAt(0))).join('') : '');
+
+/** 기타 화자 표시 (태그 글자 `!`) */
+const OTHER_TAG = String.fromCodePoint(TAG_BASE + 0x21);
+
+/** 이름 칸 글자가 기타 화자 줄인지 (표시 바로 뒤 태그 글자가 `!` 하나) @param {string} s */
+function isOther(s) {
+  const at = s.indexOf(MARK);
+  return at >= 0 && (s.slice(at + 1).match(TAG_RE) ?? []).join('') === OTHER_TAG;
+}
 
 /** 이름 칸 글자에서 표시 뒤의 태그 글자를 아이디로 읽는다. 없거나 형식이 틀리면 '' @param {string} s */
 function decodeId(s) {

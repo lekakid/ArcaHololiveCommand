@@ -4,8 +4,12 @@ import { client } from '../../client.js';
 import { stopKeyLeaks } from '../../platform/dom.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
 import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../../common/members/api.js';
+import { firstEmoji } from './dialogue.js';
 
 /** 졸업 멤버 포함 버튼의 학사모 아이콘 */
+/** 이모지를 고르지 않은 기타 화자의 이모지 */
+const OTHER_EMOJI = '👤';
+
 const GRADUATED_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>';
 
@@ -21,15 +25,19 @@ const GRADUATED_ICON =
  *   고른 순서가 2단계에서 순환하는 순서다. 칩의 ✕로 뺀다.
  * 2단계(대사 쓰기): 줄마다 [말하는 멤버 | 대사]. 고른 멤버 목록(칩)은 보이지 않는다 (멤버 필드의 이모지를 누르면 목록이 뜬다).
  * - Shift+← / →: 그 줄의 멤버를 고른 멤버 목록에서 이전 / 다음으로 바꾼다 (끝에서 반대쪽 끝으로).
- *   ←→만 누르면 평소처럼 대사 필드의 커서가 움직인다
+ *   ←→만 누르면 평소처럼 대사 필드의 커서가 움직인다. 기타 화자 줄에서는 아무것도 바꾸지 않는다
  * - Tab / Shift+Tab: 다음 / 이전 줄의 대사 필드로 (처음·마지막 줄에서는 그대로)
  * - F3: 그 줄의 멤버 선택 목록을 연다 (멤버 필드의 이모지를 누른 것과 같다)
- * - Enter: 아래에 새 줄. 말하는 멤버는 윗줄 멤버의 다음 차례다 (두 사람이면 번갈아)
+ * - Enter: 아래에 새 줄. 말하는 멤버는 윗줄 멤버의 다음 차례다 (두 사람이면 번갈아). 윗줄이 기타 화자면 그 위의 가장 가까운 멤버 줄을 기준으로 한다
  * - Shift+Enter: 대사 안에서 줄바꿈
  * - ↑↓: 대사의 첫 줄·끝 줄에서 위아래 줄로
  * - Backspace: 빈 대사에서 누르면 그 줄을 지운다
  * - Ctrl+Enter: 본문에 넣기
- * - 멤버 필드의 이모지를 누르면: 멤버 목록에서 이 줄의 멤버를 고른다 (↑↓·Enter·숫자, Esc로 닫기)
+ * - 멤버 필드의 이모지를 누르면: 화자 목록에서 이 줄의 화자를 고른다 (↑↓·Enter·숫자, Esc로 닫기).
+ *   목록은 `멤버`(고른 멤버, 1~9)와 `기타`(이 대화문의 기타 화자 + `직접 입력…`, 0) 두 구역이다.
+ * - 기타 화자: 멤버가 아닌 화자(매니저·리스너 등)를 그 줄에만 둔다. `직접 입력…`을 고르면 목록 안에 이모지·이름 칸이 열린다.
+ *   이모지 칸을 누르면(Enter) 멤버 이모지 피커가 뜨고, 검색창에 이모지를 직접 넣으면 그 이모지를 쓴다. 고르지 않으면 👤.
+ *   기타 화자는 멤버 목록·순환에 들지 않고, 사진 대신 이모지로 넣는다. 기타 화자 줄의 F2(이름 누르기)는 그 줄의 이모지·이름을 고친다.
  * - 멤버 필드의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
  *   Enter로 정하고 Esc로 그만둔다. 비우고 Enter면 멤버 이름으로 돌아간다. 그 줄의 멤버를 바꾸면 표기 이름도 풀린다.
  * 3단계(사진 올리기, 프로필 사진을 쓰고 올릴 사진이 있을 때만): 넣기를 누르면 같은 글에 아직 없는 멤버 사진을 멤버마다 한 장씩 올리며
@@ -39,7 +47,7 @@ const GRADUATED_ICON =
  * 1·2단계는 Esc로 닫는다 (고친 것이 있으면 한 번 더 눌러야 닫힌다).
  *
  * @typedef {import('./dialogue.js').Line} Line
- * @typedef {{ id: string, emoji: string, name: string }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름
+ * @typedef {{ id: string, emoji: string, name: string, other?: boolean }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름, other는 기타 화자인지
  * @typedef {HTMLDivElement & { speaker?: Speaker, label?: string }} RowEl  label은 그 줄에만 보일 표기 이름 (없으면 '')
  */
 export class DialogueEditor {
@@ -109,7 +117,7 @@ export class DialogueEditor {
             <button type="button" class="next primary"></button>
           </footer>
         </div>
-        <div class="menu" role="listbox" aria-label="이 줄의 멤버" hidden></div>
+        <div class="menu" role="listbox" aria-label="이 줄의 화자" hidden></div>
       </div>`;
     this.root = root;
     this.backdrop = root.querySelector('.backdrop');
@@ -122,6 +130,15 @@ export class DialogueEditor {
     this.menu = /** @type {HTMLElement} */ (root.querySelector('.menu'));
     /** 멤버 목록(menu)을 연 줄 @type {RowEl | null} */
     this.menuRow = null;
+    /** 목록의 `기타` 구역에 보인 기타 화자 (data-index 순서) @type {Speaker[]} */
+    this.menuOthers = [];
+    /**
+     * 기타 화자의 이모지·이름 칸 (목록 안의 직접 입력, 또는 줄의 F2 고치기)
+     * @type {{ row: RowEl, inMenu: boolean, emoji: string, emojiButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null } | null}
+     */
+    this.otherEdit = null;
+    /** 이모지 피커에 졸업 멤버도 보일지 */
+    this.emojiGraduated = false;
     this.addMemberButton = /** @type {HTMLButtonElement} */ (root.querySelector('.add-member'));
     this.rows = root.querySelector('.rows');
     this.hint = root.querySelector('.hint');
@@ -147,13 +164,21 @@ export class DialogueEditor {
       else this.escape();
     });
     this.menu.addEventListener('click', (e) => {
-      const item = /** @type {HTMLElement} */ (e.target).closest('.menu-item');
-      if (item) this.pickMenu(Number(item.dataset.index));
+      const target = /** @type {HTMLElement} */ (e.target);
+      if (target.closest('.other-emoji')) {
+        this.openEmojiPicker();
+        return;
+      }
+      const item = /** @type {HTMLElement | null} */ (target.closest('.menu-item'));
+      if (item) this.pickMenuItem(item);
     });
-    // 목록 밖을 누르면 닫는다 (같은 줄의 이모지를 누른 것은 click에서 닫는다)
     root.addEventListener('mousedown', (e) => {
-      if (!this.menuRow) return;
       const t = e.composedPath()[0];
+      // 줄에서 기타 화자를 고치는 중에 그 칸 밖을 누르면 친 대로 정한다
+      const ed = this.otherEdit;
+      if (ed && !ed.inMenu && !(t instanceof Node && ed.row.querySelector('.who').contains(t))) this.commitOther(false);
+      // 목록 밖을 누르면 닫는다 (같은 줄의 이모지를 누른 것은 click에서 닫는다)
+      if (!this.menuRow) return;
       if (t instanceof Element && (t.closest('.menu') || t.closest('button.pick') === this.menuRow.querySelector('button.pick'))) return;
       this.closeMenu(false);
     });
@@ -179,12 +204,17 @@ export class DialogueEditor {
       const target = /** @type {HTMLElement} */ (e.target);
       const row = /** @type {RowEl | null} */ (target.closest('.row'));
       if (!row) return;
-      // 멤버 필드의 이모지는 멤버 선택, 이름은 이 줄의 표기 이름 고치기
-      if (target.closest('button.pick')) {
+      // 멤버 필드의 이모지는 멤버 선택, 이름은 이 줄의 표기 이름 고치기 (기타 화자 줄은 이모지·이름 고치기)
+      if (target.closest('.other-emoji')) this.openEmojiPicker();
+      else if (target.closest('button.pick')) {
         if (this.menuRow === row) this.closeMenu(true);
         else this.openMenu(row);
       } else if (target.closest('button.name')) this.startRename(row);
       else if (target.closest('.del')) this.removeRow(row);
+    });
+    // 기타 화자 줄과 멤버 줄은 쓸 수 있는 키가 달라 줄을 옮길 때마다 안내를 다시 그린다
+    this.rows.addEventListener('focusin', (e) => {
+      if (this.stage === 'lines' && !this.menuRow && !this.otherEdit && e.target instanceof HTMLTextAreaElement) this.resetHint();
     });
     this.rows.addEventListener('input', (e) => {
       const ta = e.target;
@@ -242,6 +272,39 @@ export class DialogueEditor {
       },
     );
 
+    // 기타 화자의 이모지 피커: 멤버 이모지를 먼저 보이고, 검색창에 넣은 이모지도 쓸 수 있다
+    this.emojiPicker = createMemberPicker(
+      {
+        name: 'dialogue-emoji-picker',
+        title: '기타 화자 이모지 선택',
+        placeholder: '멤버 이름으로 찾기 · 이모지를 직접 넣어도 된다',
+        emptyText: '일치하는 멤버가 없습니다',
+        listHint: () => [],
+        toggles: [
+          {
+            label: '졸업 멤버 포함',
+            icon: GRADUATED_ICON,
+            flag: 'g',
+            get: () => this.emojiGraduated,
+            set: (on) => {
+              this.emojiGraduated = on;
+              this.showEmojiCandidates(this.emojiPicker.input.value);
+            },
+          },
+        ],
+      },
+      {
+        onPick: (item) => {
+          this.emojiPicker.close();
+          this.setOtherEmoji(item.emoji);
+        },
+        onClose: (reason) => {
+          if (reason === 'escape') this.otherEdit?.emojiButton.focus();
+        },
+        onQuery: (q) => this.showEmojiCandidates(q),
+      },
+    );
+
     // 대사 필드에서 한글을 치다 바로 Enter·Tab을 누르면 조합 중인 키로 들어오므로 조합이 끝난 뒤 처리한다
     /** @type {HTMLTextAreaElement | null} */
     this.keyTarget = null;
@@ -270,15 +333,20 @@ export class DialogueEditor {
     // 고칠 때는 대화문에 나온 멤버를 나온 순서대로 목록으로 삼는다
     this.members = [];
     // 멤버 이름은 시트 이름으로 하고, 줄에 적힌 이름이 그와 다르면 그 줄의 표기 이름으로 본다 (아이디가 없으면 적힌 이름이 멤버 이름)
-    const speakerOf = (l) => ({ id: l.id, emoji: l.emoji, name: this.defaultName(l) || l.name });
-    for (const l of lines) this.addMember(speakerOf(l), false);
+    // 기타 화자는 멤버 목록에 넣지 않고 그 줄에만 둔다
+    const speakerOf = (l) =>
+      l.other
+        ? { id: '', emoji: l.emoji || OTHER_EMOJI, name: l.name, other: true }
+        : { id: l.id, emoji: l.emoji, name: this.defaultName(l) || l.name };
+    for (const l of lines) if (!l.other) this.addMember(speakerOf(l), false);
     let last = null;
     for (const l of lines) {
-      const speaker = this.members.find((m) => sameSpeaker(m, speakerOf(l))) ?? speakerOf(l);
+      const speaker = (!l.other && this.members.find((m) => sameSpeaker(m, speakerOf(l)))) || speakerOf(l);
       last = this.addRowAfter(last, false, speaker, l.text, l.name === speaker.name ? '' : l.name);
     }
     this.backdrop.hidden = false;
-    if (lines.length) {
+    // 기타 화자 줄뿐이면 멤버부터 고른다 (고르면 쓰던 줄로 간다)
+    if (lines.length && this.members.length) {
       this.showLines(false);
       focusText(/** @type {RowEl} */ (this.allRows()[focusIndex] ?? last), true);
     } else {
@@ -356,6 +424,8 @@ export class DialogueEditor {
     this.uploadCtrl = null;
     this.uploads.replaceChildren();
     this.picker.close();
+    this.emojiPicker.close();
+    this.otherEdit = null;
     this.backdrop.hidden = true;
     this.rows.replaceChildren();
     this.choices.replaceChildren();
@@ -369,6 +439,7 @@ export class DialogueEditor {
   destroy() {
     this.close();
     this.picker.destroy();
+    this.emojiPicker.destroy();
     this.releaseKeys();
     this.host.remove();
   }
@@ -492,7 +563,7 @@ export class DialogueEditor {
    * after 뒤에 줄을 만든다 (after가 null이면 맨 앞)
    * @param {RowEl | null} after
    * @param {boolean} focus 만든 줄의 대사 필드로 옮겨 갈지
-   * @param {Speaker} [speaker] 비우면 윗줄 멤버의 다음 차례
+   * @param {Speaker} [speaker] 비우면 윗줄 멤버의 다음 차례 (윗줄이 기타 화자면 그 위의 가장 가까운 멤버 줄 기준)
    * @param {string} [text]
    * @param {string} [label] 그 줄에만 보일 표기 이름
    */
@@ -501,14 +572,14 @@ export class DialogueEditor {
     row.className = 'row';
     row.innerHTML = `
       <span class="who">
-        <button type="button" class="pick" tabindex="-1" title="이 줄의 멤버 고르기 (F3) · 대사 칸에서 Shift+← / →로도 바꾼다"><span class="glyph"></span></button>
+        <button type="button" class="pick" tabindex="-1"><span class="glyph"></span></button>
         <button type="button" class="name" tabindex="-1"></button>
       </span>
       <textarea class="say" rows="1" placeholder="대사" aria-label="대사" spellcheck="false"></textarea>
       <button type="button" class="del" tabindex="-1" aria-label="이 줄 지우기" title="이 줄 지우기">✕</button>`;
     if (after) after.after(row);
     else this.rows.prepend(row);
-    this.setSpeaker(row, speaker ?? this.neighbor(after?.speaker ?? null, 1), label);
+    this.setSpeaker(row, speaker ?? this.neighbor(memberAbove(after), 1), label);
     const ta = textOf(row);
     ta.value = text;
     fitHeight(ta);
@@ -536,17 +607,25 @@ export class DialogueEditor {
   /** @param {RowEl} row @param {Speaker} speaker @param {string} [label] 그 줄에만 보일 표기 이름 (멤버를 바꾸면 풀린다) */
   setSpeaker(row, speaker, label = '') {
     row.speaker = speaker;
-    row.label = label && label !== speaker.name ? label : '';
+    row.label = label && label !== speaker.name && !speaker.other ? label : '';
+    row.querySelector('.who').classList.toggle('other', !!speaker.other);
     row.querySelector('.glyph').replaceChildren(this.glyphOf(speaker));
+    const pick = /** @type {HTMLElement} */ (row.querySelector('button.pick'));
+    pick.title = speaker.other ? '이 줄의 화자 고르기 (F3)' : '이 줄의 화자 고르기 (F3) · 대사 칸에서 Shift+← / →로도 바꾼다';
     const name = /** @type {HTMLElement} */ (row.querySelector('button.name'));
     name.textContent = displayName(row);
     name.classList.toggle('custom', !!row.label);
-    name.title = row.label ? `${speaker.name} (이 줄만 '${row.label}') · 눌러서 바꾸기 (F2)` : '이 줄의 표기 이름 바꾸기 (F2)';
+    if (speaker.other) name.title = `기타 화자 ${speaker.name} · 눌러서 고치기 (F2)`;
+    else name.title = row.label ? `${speaker.name} (이 줄만 '${row.label}') · 눌러서 바꾸기 (F2)` : '이 줄의 표기 이름 바꾸기 (F2)';
   }
 
   /** 줄의 표기 이름 필드를 연다 @param {RowEl} row */
   startRename(row) {
     if (!row.speaker || row.querySelector('.name-input')) return;
+    if (row.speaker.other) {
+      this.startOtherInRow(row);
+      return;
+    }
     this.closeMenu(false);
     const speaker = row.speaker;
     const who = /** @type {HTMLElement} */ (row.querySelector('.who'));
@@ -584,31 +663,51 @@ export class DialogueEditor {
     focusText(row, true);
   }
 
-  /** 줄의 멤버 선택 목록을 이모지 아래에 연다 @param {RowEl} row */
-  openMenu(row) {
+  /**
+   * 줄의 화자 목록을 이모지 아래에 연다. `멤버`(고른 멤버)와 `기타`(이 대화문의 기타 화자 + 직접 입력) 구역
+   * @param {RowEl} row @param {boolean} [focusAdd] `직접 입력…`에 포커스를 둘지 (아니면 지금 화자)
+   */
+  openMenu(row, focusAdd = false) {
     this.closeMenu(false);
     this.menuRow = row;
+    this.menuOthers = this.otherSpeakers();
+    const selected = (s) => !!row.speaker && sameSpeaker(s, row.speaker);
+    /** @param {'member' | 'other' | 'add'} kind @param {number} i @param {Node} glyphNode @param {string} label @param {boolean} on @param {string} key */
+    const item = (kind, i, glyphNode, label, on, key) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = kind === 'add' ? 'menu-item add' : 'menu-item';
+      button.dataset.kind = kind;
+      button.dataset.index = String(i);
+      button.setAttribute('role', 'option');
+      if (on) button.setAttribute('aria-selected', 'true');
+      const glyph = Object.assign(document.createElement('span'), { className: 'glyph' });
+      glyph.append(glyphNode);
+      const name = Object.assign(document.createElement('span'), { className: 'label', textContent: label, title: label });
+      const check = Object.assign(document.createElement('span'), { className: 'check', textContent: on ? '✓' : '' });
+      button.append(glyph, name, check, Object.assign(document.createElement('span'), { className: 'key', textContent: key }));
+      return button;
+    };
+    const title = (text) => Object.assign(document.createElement('div'), { className: 'menu-title', textContent: text });
     this.menu.replaceChildren(
-      ...this.members.map((m, i) => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'menu-item';
-        item.dataset.index = String(i);
-        item.setAttribute('role', 'option');
-        if (row.speaker && sameSpeaker(m, row.speaker)) item.setAttribute('aria-selected', 'true');
-        const glyph = Object.assign(document.createElement('span'), { className: 'glyph' });
-        glyph.append(this.glyphOf(m));
-        const selected = !!row.speaker && sameSpeaker(m, row.speaker);
-        const name = Object.assign(document.createElement('span'), { className: 'label', textContent: m.name, title: m.name });
-        const check = Object.assign(document.createElement('span'), { className: 'check', textContent: selected ? '✓' : '' });
-        const key = Object.assign(document.createElement('span'), { className: 'key', textContent: i < 9 ? String(i + 1) : '' });
-        item.append(glyph, name, check, key);
-        return item;
-      }),
+      title('멤버'),
+      ...this.members.map((m, i) => item('member', i, this.glyphOf(m), m.name, selected(m), i < 9 ? String(i + 1) : '')),
+      Object.assign(document.createElement('div'), { className: 'menu-sep' }),
+      title('기타'),
+      ...this.menuOthers.map((o, i) => item('other', i, this.glyphOf(o), o.name, selected(o), '')),
+      item('add', -1, document.createTextNode('＋'), '직접 입력…', false, '0'),
     );
-    this.menu.prepend(Object.assign(document.createElement('div'), { className: 'menu-title', textContent: '이 줄의 멤버' }));
     this.menu.hidden = false;
-    // 이모지 버튼 바로 아래에 둔다 (아래 공간이 없으면 위). 대화상자에 잘리지 않게 대화상자 밖(화면 기준)에 띄운다
+    this.placeMenu();
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.menu.querySelectorAll('.menu-item')));
+    (focusAdd ? items[items.length - 1] : (items.find((x) => x.hasAttribute('aria-selected')) ?? items[0]))?.focus();
+    this.showHint([['↑↓', '옮기기'], ['Enter', '고르기'], ['1~9', '멤버 바로 고르기'], ['0', '직접 입력'], ['Esc', '닫기']]);
+  }
+
+  /** 목록을 이모지 버튼 바로 아래에 둔다 (아래 공간이 없으면 위). 대화상자에 잘리지 않게 대화상자 밖(화면 기준)에 띄운다 */
+  placeMenu() {
+    const row = this.menuRow;
+    if (!row) return;
     const anchor = row.querySelector('button.pick').getBoundingClientRect();
     const margin = 8;
     const h = this.menu.offsetHeight;
@@ -616,15 +715,32 @@ export class DialogueEditor {
     if (top + h > innerHeight - margin) top = Math.max(margin, anchor.top - h - 2);
     this.menu.style.left = `${Math.min(anchor.left, innerWidth - this.menu.offsetWidth - margin)}px`;
     this.menu.style.top = `${top}px`;
-    const items = /** @type {HTMLElement[]} */ (Array.from(this.menu.querySelectorAll('.menu-item')));
-    (items.find((x) => x.hasAttribute('aria-selected')) ?? items[0])?.focus();
-    this.showHint([['↑↓', '옮기기'], ['Enter', '고르기'], ['1~9', '바로 고르기'], ['Esc', '닫기']]);
+  }
+
+  /** 줄에 나온 기타 화자 (처음 나온 줄 순서, 같은 화자는 한 번) @returns {Speaker[]} */
+  otherSpeakers() {
+    /** @type {Speaker[]} */
+    const list = [];
+    for (const r of this.allRows()) {
+      const s = r.speaker;
+      if (s?.other && !list.some((x) => sameSpeaker(x, s))) list.push(s);
+    }
+    return list;
+  }
+
+  /** 목록에서 누른 항목 @param {HTMLElement} item */
+  pickMenuItem(item) {
+    const i = Number(item.dataset.index);
+    if (item.dataset.kind === 'add') this.startOtherInMenu();
+    else if (item.dataset.kind === 'other') this.pickSpeaker(this.menuOthers[i]);
+    else this.pickMenu(i);
   }
 
   /** 멤버 선택 목록을 닫는다 @param {boolean} refocus 그 줄의 대사 필드로 포커스를 돌려줄지 */
   closeMenu(refocus) {
     const row = this.menuRow;
     if (!row) return;
+    if (this.otherEdit?.inMenu) this.endOtherEdit();
     this.menuRow = null;
     this.menu.hidden = true;
     this.menu.replaceChildren();
@@ -634,11 +750,15 @@ export class DialogueEditor {
 
   /** 목록에서 고른 멤버로 그 줄의 멤버를 바꾼다 @param {number} index */
   pickMenu(index) {
+    this.pickSpeaker(this.members[index]);
+  }
+
+  /** 목록에서 고른 화자로 그 줄의 화자를 바꾼다 @param {Speaker | undefined} speaker */
+  pickSpeaker(speaker) {
     const row = this.menuRow;
-    const m = this.members[index];
-    if (!row || !m) return;
-    if (!row.speaker || !sameSpeaker(row.speaker, m)) {
-      this.setSpeaker(row, m);
+    if (!row || !speaker) return;
+    if (!row.speaker || !sameSpeaker(row.speaker, speaker)) {
+      this.setSpeaker(row, speaker);
       this.cancelDiscard();
     }
     this.closeMenu(true);
@@ -652,8 +772,9 @@ export class DialogueEditor {
     const move = (step) => items[(Math.max(i, 0) + step + items.length) % items.length]?.focus();
     if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) move(1);
     else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) move(-1);
-    else if (e.key === 'Enter' || e.key === ' ') this.pickMenu(Math.max(i, 0));
+    else if (e.key === 'Enter' || e.key === ' ') items[Math.max(i, 0)] && this.pickMenuItem(items[Math.max(i, 0)]);
     else if (/^[1-9]$/.test(e.key)) this.pickMenu(Number(e.key) - 1);
+    else if (e.key === '0') this.startOtherInMenu();
     else if (e.key === 'Escape') this.closeMenu(true);
     else return;
     e.preventDefault();
@@ -661,6 +782,7 @@ export class DialogueEditor {
 
   /** 줄의 멤버를 멤버 목록에서 다음(back이면 이전)으로 바꾼다 @param {RowEl} row @param {boolean} back */
   cycleSpeaker(row, back) {
+    if (row.speaker?.other) return; // 기타 화자는 순환하지 않는다 (F2로만 고친다)
     this.setSpeaker(row, this.neighbor(row.speaker ?? null, back ? -1 : 1));
     this.cancelDiscard();
   }
@@ -675,6 +797,175 @@ export class DialogueEditor {
     const i = speaker ? this.members.findIndex((m) => sameSpeaker(m, speaker)) : -1;
     if (i < 0) return this.members[0];
     return this.members[(i + step + n) % n];
+  }
+
+  /* ── 기타 화자 ── */
+
+  /**
+   * 기타 화자의 이모지 버튼과 이름 칸
+   * @param {string} emoji @param {string} name @param {string} inputClass
+   */
+  buildOtherFields(emoji, name, inputClass) {
+    const emojiButton = document.createElement('button');
+    emojiButton.type = 'button';
+    emojiButton.className = 'other-emoji';
+    emojiButton.title = '이모지 고르기 (Enter)';
+    emojiButton.setAttribute('aria-label', '기타 화자 이모지 고르기');
+    emojiButton.append(photoGlyph('', emoji));
+    const input = document.createElement('input');
+    input.className = inputClass;
+    input.value = name;
+    input.placeholder = name || '이름';
+    input.setAttribute('aria-label', '기타 화자 이름');
+    input.spellcheck = false;
+    return { emojiButton, input };
+  }
+
+  /** 목록의 `직접 입력…` 자리에 이모지·이름 칸을 연다 */
+  startOtherInMenu() {
+    const row = this.menuRow;
+    if (!row || this.otherEdit) return;
+    const add = this.menu.querySelector('.menu-item.add');
+    const { emojiButton, input } = this.buildOtherFields(OTHER_EMOJI, '', 'other-name');
+    const box = Object.assign(document.createElement('div'), { className: 'other-form' });
+    const fields = Object.assign(document.createElement('div'), { className: 'other-fields' });
+    fields.append(emojiButton, input);
+    box.append(fields, Object.assign(document.createElement('div'), { className: 'other-note', textContent: '이모지 칸을 누르면 멤버 이모지에서 고른다 · 그대로 두면 👤' }));
+    add?.replaceWith(box);
+    this.otherEdit = { row, inMenu: true, emoji: OTHER_EMOJI, emojiButton, input, box };
+    this.placeMenu();
+    input.focus();
+    this.showOtherHint();
+  }
+
+  /** 기타 화자 줄의 이모지·이름을 그 줄의 화자 칸에서 고친다 (F2) @param {RowEl} row */
+  startOtherInRow(row) {
+    const speaker = row.speaker;
+    if (!speaker?.other || this.otherEdit) return;
+    this.closeMenu(false);
+    const who = /** @type {HTMLElement} */ (row.querySelector('.who'));
+    const pick = /** @type {HTMLElement} */ (who.querySelector('button.pick'));
+    const nameButton = /** @type {HTMLElement} */ (who.querySelector('button.name'));
+    const { emojiButton, input } = this.buildOtherFields(speaker.emoji, speaker.name, 'name-input');
+    pick.hidden = true;
+    nameButton.hidden = true;
+    pick.before(emojiButton);
+    nameButton.after(input);
+    who.classList.add('editing');
+    this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, emojiButton, input, box: null };
+    input.focus();
+    input.select();
+    this.showOtherHint();
+  }
+
+  showOtherHint() {
+    const inMenu = !!this.otherEdit?.inMenu;
+    this.showHint([inMenu ? '기타 화자 · 이 줄만' : '기타 화자 고치기', ['Enter', '정하기'], ['Tab', '이모지 ↔ 이름'], ['Esc', inMenu ? '목록으로' : '그만두기']]);
+  }
+
+  /** 기타 화자 칸을 닫는다 (정하지 않는다) */
+  endOtherEdit() {
+    const ed = this.otherEdit;
+    if (!ed) return;
+    this.otherEdit = null;
+    this.emojiPicker.close();
+    if (ed.inMenu) {
+      ed.box?.remove();
+      return;
+    }
+    ed.emojiButton.remove();
+    ed.input.remove();
+    const who = ed.row.querySelector('.who');
+    who?.classList.remove('editing');
+    who?.querySelectorAll('[hidden]').forEach((el) => (/** @type {HTMLElement} */ (el).hidden = false));
+    this.resetHint();
+  }
+
+  /** 기타 화자 칸에 친 대로 그 줄의 화자를 정한다 @param {boolean} [refocus] 그 줄의 대사 필드로 포커스를 돌려줄지 */
+  commitOther(refocus = true) {
+    const ed = this.otherEdit;
+    if (!ed) return;
+    // 줄에서 고칠 때 이름을 비우면 원래 이름을 둔다
+    const name = ed.input.value.trim() || (ed.inMenu ? '' : (ed.row.speaker?.name ?? ''));
+    if (!name) {
+      this.showHint('기타 화자 이름을 써 주세요', true);
+      ed.input.focus();
+      return;
+    }
+    /** @type {Speaker} */
+    const speaker = { id: '', emoji: ed.emoji || OTHER_EMOJI, name, other: true };
+    const changed = !ed.row.speaker || !sameSpeaker(ed.row.speaker, speaker);
+    this.endOtherEdit();
+    if (changed) {
+      this.setSpeaker(ed.row, speaker);
+      this.cancelDiscard();
+    }
+    if (ed.inMenu) this.closeMenu(refocus);
+    else if (refocus && ed.row.isConnected) focusText(ed.row, true);
+  }
+
+  /** 목록 안의 직접 입력을 그만두고 목록으로 돌아간다 */
+  backToMenu() {
+    const row = this.otherEdit?.row;
+    this.endOtherEdit();
+    if (row) this.openMenu(row, true);
+  }
+
+  /** 기타 화자 칸의 키 @param {KeyboardEvent} e */
+  handleOtherKey(e) {
+    const ed = this.otherEdit;
+    if (!ed || e.isComposing || e.keyCode === 229) return;
+    const target = e.composedPath()[0];
+    if (e.key === 'Escape') {
+      if (ed.inMenu) this.backToMenu();
+      else {
+        this.endOtherEdit();
+        focusText(ed.row, true);
+      }
+    } else if (e.key === 'Tab') {
+      (target === ed.input ? ed.emojiButton : ed.input).focus();
+    } else if (e.key === 'Enter' && target === ed.emojiButton && !(e.ctrlKey || e.metaKey)) {
+      this.openEmojiPicker();
+    } else if (e.key === ' ' && target === ed.emojiButton) {
+      this.openEmojiPicker();
+    } else if (e.key === 'Enter') {
+      this.commitOther();
+    } else return;
+    e.preventDefault();
+  }
+
+  /** 기타 화자의 이모지 피커를 이모지 버튼 아래에 연다 */
+  openEmojiPicker() {
+    const ed = this.otherEdit;
+    if (!ed) return;
+    this.emojiGraduated = false;
+    this.emojiPicker.close();
+    this.emojiPicker.open('full', ed.emojiButton.getBoundingClientRect(), '');
+    this.showEmojiCandidates('');
+  }
+
+  /** 이모지 피커 후보: 검색어에 이모지가 있으면 그 이모지, 아니면 멤버 (검색어가 없으면 기수·유닛 그룹 + 기본 아이콘) @param {string} q */
+  showEmojiCandidates(q) {
+    const raw = firstEmoji(q);
+    if (raw) {
+      this.emojiPicker.setResults([{ item: { emoji: raw }, name: '이 이모지 쓰기', label: `${raw} 이 이모지 쓰기` }]);
+      return;
+    }
+    const index = this.getIndexOf(this.emojiGraduated);
+    if (q.trim()) this.emojiPicker.setResults(search(index, q));
+    else {
+      const fallback = { item: { emoji: OTHER_EMOJI }, name: '기본 아이콘', label: `${OTHER_EMOJI} 기본 아이콘` };
+      this.emojiPicker.setGroups([...groupItems(index), { name: '기본', results: [fallback] }]);
+    }
+  }
+
+  /** 이모지 피커에서 고른 이모지를 기타 화자 칸에 둔다 @param {string} emoji */
+  setOtherEmoji(emoji) {
+    const ed = this.otherEdit;
+    if (!ed || !emoji) return;
+    ed.emoji = emoji;
+    ed.emojiButton.replaceChildren(photoGlyph('', emoji));
+    ed.input.focus();
   }
 
   apply() {
@@ -820,13 +1111,17 @@ export class DialogueEditor {
 
   /** @param {KeyboardEvent} e */
   onKeyDown(e) {
-    if (!this.isOpen || this.picker.isOpen) return;
+    if (!this.isOpen || this.picker.isOpen || this.emojiPicker.isOpen) return;
     if (this.stage === 'choose') {
       this.handleChooseKey(e);
       return;
     }
     if (this.stage === 'upload') {
       this.handleUploadKey(e);
+      return;
+    }
+    if (this.otherEdit) {
+      this.handleOtherKey(e);
       return;
     }
     if (this.menuRow) {
@@ -926,7 +1221,7 @@ export class DialogueEditor {
   handleTextNav(e, ta) {
     if (e.isComposing || e.keyCode === 229) return false;
     const row = /** @type {RowEl} */ (ta.closest('.row'));
-    // Shift+←→는 텍스트를 선택하지 않고 그 줄의 멤버를 바꾼다
+    // Shift+←→는 텍스트를 선택하지 않고 그 줄의 멤버를 바꾼다 (기타 화자 줄은 바꾸지 않는다)
     if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       this.cycleSpeaker(row, e.key === 'ArrowLeft');
       return true;
@@ -1016,10 +1311,13 @@ export class DialogueEditor {
         !this.uploadCtrl,
       );
     } else {
+      // 포커스가 있는 줄이 기타 화자면 순환 키 대신 고치기 키를 보인다
+      const active = this.root.activeElement;
+      const row = /** @type {RowEl | null} */ (active instanceof HTMLElement ? active.closest('.row') : null);
       this.showHint([
-        ['Shift+←→', '멤버 바꾸기'],
-        ['F3', '멤버 목록'],
-        ['F2', '이름 고치기'],
+        ...(row?.speaker?.other
+          ? /** @type {[string, string][]} */ ([['F2', '기타 화자 고치기'], ['F3', '화자 목록']])
+          : /** @type {[string, string][]} */ ([['Shift+←→', '멤버 바꾸기'], ['F3', '화자 목록'], ['F2', '이름 고치기']])),
         ['Tab', '줄 이동'],
         ['Enter', '새 줄'],
         ['Shift+Enter', '줄바꿈'],
@@ -1041,13 +1339,22 @@ export class DialogueEditor {
   snapshot() {
     return JSON.stringify([
       this.members.map((m) => [m.id, m.emoji, m.name]),
-      this.allRows().map((r) => [r.speaker?.id, r.speaker?.emoji, r.speaker?.name, r.label, textOf(r).value]),
+      this.allRows().map((r) => [r.speaker?.id, r.speaker?.emoji, r.speaker?.name, !!r.speaker?.other, r.label, textOf(r).value]),
     ]);
   }
 }
 
-/** 같은 멤버인지. 둘 다 아이디가 있으면 아이디로, 아니면 이모지·이름으로 본다 @param {Speaker} a @param {Speaker} b */
-const sameSpeaker = (a, b) => (a.id && b.id ? a.id === b.id : a.emoji === b.emoji && a.name === b.name);
+/** 같은 화자인지. 기타 화자와 멤버는 다르고, 둘 다 아이디가 있으면 아이디로, 아니면 이모지·이름으로 본다 @param {Speaker} a @param {Speaker} b */
+const sameSpeaker = (a, b) =>
+  !!a.other === !!b.other && (a.id && b.id ? a.id === b.id : a.emoji === b.emoji && a.name === b.name);
+
+/** row와 그 위 줄 가운데 가장 가까운 멤버 줄의 멤버 (기타 화자 줄은 건너뛴다). 없으면 null @param {RowEl | null} row */
+function memberAbove(row) {
+  for (let r = row; r; r = /** @type {RowEl | null} */ (r.previousElementSibling)) {
+    if (r.speaker && !r.speaker.other) return r.speaker;
+  }
+  return null;
+}
 
 /** 줄에 보일 이름: 표기 이름이 있으면 그것, 없으면 멤버 이름 @param {RowEl} row */
 const displayName = (row) => row.label || row.speaker?.name || '';

@@ -524,6 +524,105 @@ button.chip:focus-visible {
   text-align: center;
 }
 
+/* ── 기타 화자 ── */
+
+/* 기타 화자 줄: 이모지 칸을 점선으로 두어 멤버 줄과 구분한다 */
+.who.other button.pick {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--acc-sub) 55%, transparent);
+}
+
+.who.other .name {
+  color: var(--acc-fg);
+}
+
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--acc-border);
+}
+
+.menu-item.add .glyph,
+.menu-item.add .label {
+  color: var(--acc-active);
+}
+
+/* 기타 화자의 이모지 버튼 (목록 안의 직접 입력, 줄의 F2 고치기) */
+.other-emoji {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 1px dashed var(--acc-active);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.other-emoji:hover,
+.other-emoji:focus-visible {
+  background: var(--acc-hover);
+  outline: none;
+}
+
+.other-emoji:focus {
+  border-style: solid;
+}
+
+.other-emoji .twemoji svg {
+  width: 1em;
+  height: 1em;
+}
+
+.who .other-emoji {
+  font-size: 22px;
+}
+
+.other-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 2px;
+}
+
+.other-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.other-name {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--acc-border);
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: var(--acc-fg);
+  font: inherit;
+}
+
+.other-name:focus {
+  border-color: var(--acc-active);
+}
+
+.other-note {
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--acc-sub);
+}
+
 /* ── 꼬리 ── */
 
 .foot {
