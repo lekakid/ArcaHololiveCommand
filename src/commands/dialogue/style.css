@@ -326,6 +326,54 @@ button.chip:focus-visible {
   height: 1em;
 }
 
+/* 이모지가 2·3개인 멤버: 글자 크기(1em) 정사각형 안에 왼쪽 아래 → 오른쪽 위 대각선으로 놓는다 (editor.js의 emojiGlyph) */
+.gl {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  vertical-align: -0.125em;
+}
+
+.gl > span {
+  position: absolute;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gl .twemoji svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.gl.n2 > span {
+  font-size: 0.6em;
+}
+
+.gl.n3 > span {
+  font-size: 0.44em;
+}
+
+.gl > span:first-child {
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+}
+
+.gl > span:last-child {
+  right: 0;
+  top: 0;
+}
+
+.gl.n3 > span:nth-child(2) {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+
 /* 프로필 사진 (photo.js): 글자 크기(1em)를 따르는 동그란 이미지 */
 .photo {
   display: inline-block;

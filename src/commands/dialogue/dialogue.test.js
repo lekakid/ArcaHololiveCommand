@@ -81,9 +81,30 @@ describe('buildHtml → parseDialogue', () => {
     expect(parsed).toMatchObject({ id: '', other: true });
   });
 
-  it('이모지가 여러 글자면 작은 글자로', () => {
-    const table = mount([line({ emoji: '👯' }), line({ emoji: '👯🔥' }), line({ emoji: '👨‍👩‍👧' })]);
-    expect(Array.from(table.rows, (tr) => tr.cells[0].style.fontSize)).toEqual(['28px', '18px', '28px']);
+  it('이모지가 2·3개면 정사각형 안에 왼쪽 아래 → 오른쪽 위 대각선으로 (위 줄부터)', () => {
+    const table = mount([line({ emoji: '👯' }), line({ emoji: '👯🔥' }), line({ emoji: '💬🔁💙' }), line({ emoji: '👨‍👩‍👧' })]);
+    const lines = (tr) => Array.from(tr.cells[0].querySelectorAll('span span'), (s) => [s.textContent, s.style.textAlign]);
+    expect(lines(table.rows[0])).toEqual([]);
+    expect(lines(table.rows[1])).toEqual([['🔥', 'right'], ['👯', 'left']]);
+    expect(lines(table.rows[2])).toEqual([['💙', 'right'], ['🔁', 'center'], ['💬', 'left']]);
+    expect(lines(table.rows[3])).toEqual([]); // ZWJ 이모지는 하나
+    expect(table.rows[0].cells[0].style.fontSize).toBe('28px');
+  });
+
+  it('대각선으로 놓은 이모지를 원래 순서로 다시 읽는다', () => {
+    const lines = [line({ emoji: '👯🔥' }), line({ emoji: '💬🔁💙' }), line({ emoji: '🐾🩵' })];
+    expect(parseDialogue(mount(lines)).map((l) => l.emoji)).toEqual(['👯🔥', '💬🔁💙', '🐾🩵']);
+  });
+
+  it('이모지가 넷 이상이면 작은 글자로 한 줄에', () => {
+    const table = mount([line({ emoji: '🍎🍊🍋🍇' })]);
+    expect(table.rows[0].cells[0].style.fontSize).toBe('18px');
+    expect(parseDialogue(table)[0].emoji).toBe('🍎🍊🍋🍇');
+  });
+
+  it('예전 대화문(이모지를 한 줄에 둔 칸)도 그대로 읽는다', () => {
+    root.innerHTML = buildHtml([line()]).replace('>👯<', '>👯🔥<');
+    expect(parseDialogue(root.querySelector('table'))[0].emoji).toBe('👯🔥');
   });
 
   it('사진이 있으면 이모지 대신 사진 칸', () => {

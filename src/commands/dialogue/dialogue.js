@@ -30,6 +30,10 @@ const STYLE = {
   table: `border-collapse:separate;border-spacing:0 ${ROW_GAP};border:none`,
   emoji: `width:48px;${CELL};text-align:center;font-size:28px;line-height:1.3`,
   emojiMany: `width:48px;${CELL};text-align:center;font-size:18px;line-height:1.3`,
+  // 이모지가 2·3개면 40px 정사각형 안에 왼쪽 아래 → 오른쪽 위 대각선으로 한 줄에 하나씩 놓는다 (position 없이 줄과 정렬만 써서 저장 뒤에도 남게)
+  emojiBox: 'display:block;width:40px;height:40px;margin:0 auto',
+  emojiLine2: 'display:block;font-size:20px;line-height:20px;height:20px;white-space:nowrap',
+  emojiLine3: 'display:block;font-size:13px;line-height:13px;height:13px;white-space:nowrap',
   photoCell: `width:48px;${CELL};text-align:center;line-height:0`,
   // 에디터(Froala)가 이미지에 붙이는 여백(class)을 inline style로 덮는다
   photo: 'width:40px;height:40px;border-radius:50%;object-fit:cover;margin:0;vertical-align:top',
@@ -79,9 +83,38 @@ export function buildHtml(lines) {
   return `<table style="${STYLE.table}"><tbody>${rows}</tbody></table>`;
 }
 
-/** 이모지 멤버 칸 @param {string} emoji */
-const emojiCell = (emoji) =>
-  `<td style="${glyphCount(emoji) > 1 ? STYLE.emojiMany : STYLE.emoji}">${escapeHtml(emoji)}</td>`;
+/** 보이는 글자 단위로 나눈다 (ZWJ·변형 선택자 이모지는 하나로) @param {string} s */
+const splitGlyphs = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : [...s]);
+
+/** 줄마다 놓을 가로 정렬 (위 줄부터). 왼쪽 아래 → 오른쪽 위 대각선 */
+const DIAGONAL = { 2: ['right', 'left'], 3: ['right', 'center', 'left'] };
+
+/**
+ * 이모지 멤버 칸. 이모지가 2·3개면 정사각형 안에 대각선으로 놓는다: 첫 이모지가 왼쪽 아래, 마지막이 오른쪽 위다
+ * (위 줄부터 적으므로 HTML에는 거꾸로 들어간다. parseDialogue가 다시 뒤집어 읽는다). 넷 이상은 작은 글자로 한 줄에 둔다
+ * @param {string} emoji
+ */
+function emojiCell(emoji) {
+  const parts = splitGlyphs(emoji);
+  const align = DIAGONAL[parts.length];
+  if (!align) return `<td style="${parts.length > 1 ? STYLE.emojiMany : STYLE.emoji}">${escapeHtml(emoji)}</td>`;
+  const line = parts.length === 2 ? STYLE.emojiLine2 : STYLE.emojiLine3;
+  const lines = [...parts]
+    .reverse()
+    .map((p, i) => `<span style="${line};text-align:${align[i]}">${escapeHtml(p)}</span>`)
+    .join('');
+  return `<td style="${STYLE.emojiMany}"><span style="${STYLE.emojiBox}">${lines}</span></td>`;
+}
+
+/**
+ * 멤버 칸의 이모지를 읽는다. 대각선으로 놓은 칸(한 줄에 하나씩 놓은 블록 span)은 위 줄부터 적혀 있으므로 뒤집어 잇는다
+ * @param {HTMLTableCellElement} cell
+ */
+function readEmoji(cell) {
+  const lines = Array.from(cell.querySelectorAll('span')).filter((s) => s.style.display === 'block' && !s.querySelector('span'));
+  if (lines.length > 1) return lines.map((s) => readText(s).trim()).reverse().join('');
+  return readText(cell).trim();
+}
 
 /** 프로필 사진 멤버 칸 @param {string} src 아카라이브에 올린 이미지 주소 */
 export const photoCell = (src) => `<td style="${STYLE.photoCell}"><img src="${escapeHtml(src)}" style="${STYLE.photo}"></td>`;
@@ -163,7 +196,7 @@ export function parseDialogue(table) {
     return {
       id: other ? '' : decodeId(rawName),
       ...(other && { other: true }),
-      emoji: readText(emojiCell).trim(),
+      emoji: readEmoji(emojiCell),
       name: clean(rawName),
       text: bubble ? clean(readText(bubble)) : '',
     };

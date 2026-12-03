@@ -2,6 +2,7 @@ import css from './style.css?inline';
 import { THEME_CSS, KEY_HINT_CSS, renderKeyHint } from 'arca-command-client';
 import { client } from '../../client.js';
 import { stopKeyLeaks } from '../../platform/dom.js';
+import { twemoji } from '../../ui/twemoji.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
 import { loadPhoto, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';
 import { firstEmoji } from './dialogue.js';
@@ -606,9 +607,10 @@ export class DialogueEditor {
     if (prev) focusText(prev, true);
   }
 
-  /** 멤버 이미지: 프로필 사진(없으면 이모지) @param {Speaker} speaker */
+  /** 멤버 이미지: 프로필 사진(없으면 이모지, 2·3개면 대각선) @param {Speaker} speaker */
   glyphOf(speaker) {
-    return photoGlyph(this.photoOf(speaker.id), speaker.emoji);
+    const photo = this.photoOf(speaker.id);
+    return photo ? photoGlyph(photo, speaker.emoji) : emojiGlyph(speaker.emoji);
   }
 
   /** @param {RowEl} row @param {Speaker} speaker @param {string} [label] 그 줄에만 보일 표기 이름 (멤버를 바꾸면 풀린다) */
@@ -819,7 +821,7 @@ export class DialogueEditor {
     emojiButton.className = 'other-emoji';
     emojiButton.title = '이모지 고르기 (Enter)';
     emojiButton.setAttribute('aria-label', '기타 화자 이모지 고르기');
-    emojiButton.append(photoGlyph('', emoji));
+    emojiButton.append(emojiGlyph(emoji));
     const input = document.createElement('input');
     input.className = inputClass;
     input.value = name;
@@ -1026,7 +1028,7 @@ export class DialogueEditor {
     const ed = this.otherEdit;
     if (!ed || !emoji) return;
     ed.emoji = emoji;
-    ed.emojiButton.replaceChildren(photoGlyph('', emoji));
+    ed.emojiButton.replaceChildren(emojiGlyph(emoji));
     this.focusOtherName();
   }
 
@@ -1449,6 +1451,22 @@ function renderHintParts(parts) {
     renderKeyHint(box, [part]);
     return /** @type {HTMLElement} */ (box.firstElementChild);
   });
+}
+
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+
+/**
+ * 이모지 이미지 (twemoji). 2·3개면 글자 크기(1em) 정사각형 안에 왼쪽 아래 → 오른쪽 위 대각선으로 놓는다 (style.css의 .gl, 멤버 피커와 같은 배치).
+ * 하나거나 넷 이상이면 그대로 한 줄로 그린다
+ * @param {string} emoji
+ */
+function emojiGlyph(emoji) {
+  const parts = segmenter ? Array.from(segmenter.segment(emoji), (x) => x.segment) : [emoji];
+  if (parts.length < 2 || parts.length > 3) return twemoji(emoji);
+  const box = Object.assign(document.createElement('span'), { className: `gl n${parts.length}` });
+  box.setAttribute('aria-label', emoji);
+  box.append(...parts.map(twemoji));
+  return box;
 }
 
 /** 대사 필드 높이를 글 줄 수에 맞춘다 @param {HTMLTextAreaElement} ta */
