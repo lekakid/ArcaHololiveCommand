@@ -17,6 +17,7 @@ import { SAMPLE_MEMBERS } from './sample.js';
  * @property {string[]} youtube  유튜브 채널. 핸들(`@usadapekora`)이나 채널 ID(`UC…`). 맨 앞이 대표 채널
  * @property {boolean} graduated 졸업한 멤버인지
  * @property {string} photo      프로필 사진 주소 (유튜브·트위터 이미지, 서버가 채운다). 없으면 ''
+ * @property {string[]} fans     팬덤(리스너) 이름. 맨 앞이 대표 이름
  */
 
 /**
@@ -88,5 +89,6 @@ export function sanitize(items) {
       youtube: list(it.youtube).filter((c) => YOUTUBE_RE.test(c)),
       graduated: it.graduated === true,
       photo: PHOTO_RE.test(str(it.photo)) ? str(it.photo) : '',
+      fans: list(it.fans),
     }));
 }

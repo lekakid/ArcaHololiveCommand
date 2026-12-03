@@ -3,8 +3,8 @@
  *
  * 시트 형식 ('members' 시트, 1행은 헤더):
  *   열은 헤더 이름으로 찾으므로 순서를 바꾸거나 열을 더해도 된다. 아래 이름의 열만 읽는다.
- *   한국어 이름 | 영어 이름 | 유닛 | 별명 | 이모지 | 트위터 | 유튜브 | 졸업 | 아이디 | 사진
- *   - 유닛·별명·트위터·유튜브는 쉼표·줄바꿈으로 여러 개 적는다 (유닛 예: 3기, 홀로판타지, JP)
+ *   한국어 이름 | 영어 이름 | 유닛 | 별명 | 이모지 | 트위터 | 유튜브 | 졸업 | 아이디 | 사진 | 리스너
+ *   - 유닛·별명·트위터·유튜브·리스너는 쉼표·줄바꿈으로 여러 개 적는다 (유닛 예: 3기, 홀로판타지, JP)
  *   - 트위터는 계정 이름(usadapekora)을 적는다. @usadapekora나 https://x.com/usadapekora도 받는다. 맨 앞이 대표 계정이다
  *   - 유튜브는 핸들(@usadapekora)이나 채널 ID(UC…)를 적는다. https://www.youtube.com/@usadapekora·/channel/UC… 주소도 받는다. 맨 앞이 대표 채널이다
  *   - 졸업은 체크박스(TRUE)나 O·Y·1·졸업 등으로 표시한다. 비어 있거나 FALSE면 활동 중이다
@@ -15,8 +15,9 @@
  *     찾아 적는다. 찾지 못한 줄은 6시간 동안 다시 찾지 않는다. 열이 없으면 오른쪽 끝에 만든다.
  *     사진을 바꾼 멤버는 칸을 비우거나, 에디터에서 refreshMemberPhotos()를 실행해 모두 다시 찾는다.
  *     유튜브(yt3.googleusercontent.com·yt3.ggpht.com)·트위터(pbs.twimg.com) 이미지 주소만 받는다. 다른 주소는 응답에서 ''로 보낸다
+ *   - 리스너는 그 멤버의 팬덤 이름이다(예: 노우사기동맹). 여러 개면 맨 앞이 대표 이름이다
  *   - 한국어 이름·영어 이름이 모두 빈 줄은 건너뛴다
- * data: [{ id, photo, ko, en, units: string[], aliases: string[], emoji, twitter: string[], youtube: string[], graduated: boolean }]
+ * data: [{ id, photo, ko, en, units: string[], aliases: string[], emoji, twitter: string[], youtube: string[], graduated: boolean, fans: string[] }]
  */
 
 const MEMBERS_SHEET_NAME = 'members';
@@ -35,6 +36,7 @@ const MEMBERS_COLUMNS = {
   졸업: 'graduated',
   아이디: 'id',
   사진: 'photo',
+  리스너: 'fans',
 };
 
 /** 아이디 형식: 영문 소문자·숫자를 '-'로 이은 것 */
@@ -119,6 +121,7 @@ function readMemberRows_() {
       twitter: splitMembersList_(cell(row, 'twitter')).map(membersTwitterHandle_).filter(Boolean),
       youtube: splitMembersList_(cell(row, 'youtube')).map(membersYoutubeChannel_).filter(Boolean),
       graduated: MEMBERS_TRUE_VALUES.includes(cell(row, 'graduated').toLowerCase()),
+      fans: splitMembersList_(cell(row, 'fans')),
     });
   });
   return members;

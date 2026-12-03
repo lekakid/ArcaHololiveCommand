@@ -13,6 +13,7 @@ describe('sanitize', () => {
     youtube: ['@usadapekora', 'UC1DCedRgGHBdm81E1llLhOQ', 'UCshort', '@a', 'http://x'],
     graduated: true,
     photo: 'https://yt3.googleusercontent.com/abc=s176',
+    fans: ['노우사기동맹', 1, ''],
   };
 
   it('형식이 맞는 값만 남긴다', () => {
@@ -28,13 +29,14 @@ describe('sanitize', () => {
         youtube: ['@usadapekora', 'UC1DCedRgGHBdm81E1llLhOQ'],
         graduated: true,
         photo: 'https://yt3.googleusercontent.com/abc=s176',
+        fans: ['노우사기동맹'],
       },
     ]);
   });
 
   it('빠지거나 잘못된 필드는 빈 값으로 채운다', () => {
     expect(sanitize([{ ko: '이름만', aliases: 'x', graduated: 'true' }])).toEqual([
-      { id: '', ko: '이름만', en: '', aliases: [], units: [], emoji: '', twitter: [], youtube: [], graduated: false, photo: '' },
+      { id: '', ko: '이름만', en: '', aliases: [], units: [], emoji: '', twitter: [], youtube: [], graduated: false, photo: '', fans: [] },
     ]);
   });
 
