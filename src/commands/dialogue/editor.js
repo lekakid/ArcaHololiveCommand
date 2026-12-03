@@ -61,17 +61,19 @@ export class DialogueEditor {
    * @param {object} opts
    * @param {(includeGraduated: boolean) => import('../../common/members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버 (includeGraduated: 졸업 멤버도 넣을지)
    * @param {() => import('../../common/members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
+   * @param {() => import('./presets.js').Preset[]} opts.getPresets 기타 화자 프리셋 (리스너 피커 맨 위 묶음)
    * @param {(id: string) => string} opts.photoOf 멤버 아이디 → 프로필 사진 주소 (쓰지 않거나 없으면 ''). 있으면 이모지 대신 그린다
    * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 이미지 주소). 이 멤버들은 올리지 않는다
    * @param {() => boolean} opts.photos 프로필 사진을 쓰는지 (단계 수 표시). 세부 설정이라 열 때마다 바뀔 수 있다
    * @param {(lines: Line[]) => void} opts.onApply 넣을 줄 (사진을 쓰는 줄은 photo에 이미지 주소)
    * @param {() => void} opts.onCancel
    */
-  constructor({ getIndex, getMembers, photoOf, existingPhotos, photos, onApply, onCancel }) {
+  constructor({ getIndex, getMembers, getPresets, photoOf, existingPhotos, photos, onApply, onCancel }) {
     this.getIndexOf = getIndex;
     /** 피커에 졸업 멤버도 보일지 (피커의 버튼으로 바꾼다) */
     this.includeGraduated = false;
     this.getMembers = getMembers;
+    this.getPresets = getPresets;
     this.photoOf = photoOf;
     this.existingPhotos = existingPhotos;
     this.photos = photos;
@@ -140,7 +142,7 @@ export class DialogueEditor {
     this.menuOthers = [];
     /**
      * 기타 화자의 이모지·이름 칸 (목록 안의 직접 입력, 또는 줄의 F2 고치기)
-     * preset은 리스너 프리셋으로 이름 칸에 채운 이름 (그대로면 다른 멤버를 골랐을 때 바꾼다)
+     * preset은 프리셋·리스너를 골라 이름 칸에 채운 이름 (그대로면 다른 멤버를 골랐을 때 바꾼다)
      * @type {{ row: RowEl, inMenu: boolean, emoji: string, emojiButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null, preset?: string } | null}
      */
     this.otherEdit = null;
@@ -283,9 +285,9 @@ export class DialogueEditor {
     this.emojiPicker = createMemberPicker(
       {
         name: 'dialogue-emoji-picker',
-        title: '기타 화자 리스너 선택',
-        placeholder: '리스너·멤버 이름으로 찾기 · 이모지 직접 입력 가능',
-        emptyText: '일치하는 리스너가 없습니다',
+        title: '기타 화자 프리셋·리스너 선택',
+        placeholder: '프리셋·리스너·멤버 이름으로 찾기 · 이모지 직접 입력 가능',
+        emptyText: '일치하는 프리셋·리스너가 없습니다',
         listHint: () => [],
         toggles: [
           {
@@ -864,8 +866,9 @@ export class DialogueEditor {
     pick.before(emojiButton);
     nameButton.after(input);
     who.classList.add('editing');
-    // 지금 이름이 어느 멤버의 리스너 이름이면 프리셋으로 채운 것으로 보아, 다른 멤버를 고르면 이름도 바꾼다
-    const preset = this.getMembers().some((m) => m.fans?.includes(speaker.name)) ? speaker.name : undefined;
+    // 지금 이름이 프리셋이나 어느 멤버의 리스너 이름이면 골라서 채운 것으로 보아, 다른 것을 고르면 이름도 바꾼다
+    const picked = this.getPresets().some((p) => p.name === speaker.name) || this.getMembers().some((m) => m.fans?.includes(speaker.name));
+    const preset = picked ? speaker.name : undefined;
     this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, emojiButton, input, box: null, preset };
     input.focus();
     input.select();
@@ -960,7 +963,7 @@ export class DialogueEditor {
   }
 
   /**
-   * 리스너 피커 후보: 검색어에 이모지가 있으면 그 이모지, 아니면 리스너 (검색어가 없으면 기수·유닛 그룹 + 기본 아이콘)
+   * 리스너 피커 후보: 검색어에 이모지가 있으면 그 이모지, 아니면 프리셋·리스너 (검색어가 없으면 프리셋 묶음 + 기수·유닛 그룹 + 기본 아이콘)
    * @param {string} q
    */
   showEmojiCandidates(q) {
@@ -969,12 +972,24 @@ export class DialogueEditor {
       this.emojiPicker.setResults([{ item: { emoji: raw }, name: '이 이모지 쓰기', label: `${raw} 이 이모지 쓰기` }]);
       return;
     }
-    const index = this.listenerIndex();
-    if (q.trim()) this.emojiPicker.setResults(search(index, q));
+    const presets = this.presetIndex();
+    const listeners = this.listenerIndex();
+    if (q.trim()) this.emojiPicker.setResults(search([...presets, ...listeners], q));
     else {
       const fallback = { item: { emoji: OTHER_EMOJI }, name: '기본 아이콘', label: `${OTHER_EMOJI} 기본 아이콘` };
-      this.emojiPicker.setGroups([...groupItems(index), { name: '기본', results: [fallback] }]);
+      const top = presets.length ? [{ name: '프리셋', results: search(presets, '') }] : [];
+      this.emojiPicker.setGroups([...top, ...groupItems(listeners), { name: '기본', results: [fallback] }]);
     }
+  }
+
+  /**
+   * 리스너 피커의 프리셋 후보 (시트 'emoji presets'). 리스너 칸과 같은 모양으로 만들어 고르면 이름 칸에 프리셋 이름이 들어간다
+   * (fans에 이름을 둔다. pickOtherPreset이 fans[0]을 이름으로 쓴다). 이모지가 없으면 기본 아이콘
+   */
+  presetIndex() {
+    return buildIndex(
+      this.getPresets().map((p) => ({ ko: p.name, en: '', aliases: p.aliases, units: [], emoji: p.emoji || OTHER_EMOJI, fans: [p.name] })),
+    );
   }
 
   /**
@@ -1007,7 +1022,7 @@ export class DialogueEditor {
   }
 
   /**
-   * 리스너 피커에서 고른 것을 기타 화자 칸에 둔다. 리스너면 그 이모지와 리스너 이름, 이모지(직접 넣은 것·기본 아이콘)면 이모지만
+   * 리스너 피커에서 고른 것을 기타 화자 칸에 둔다. 프리셋·리스너면 그 이모지와 이름, 이모지(직접 넣은 것·기본 아이콘)면 이모지만
    * @param {{ emoji: string, fans?: string[] }} item
    */
   pickOtherPreset(item) {

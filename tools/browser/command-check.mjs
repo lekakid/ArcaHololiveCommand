@@ -353,6 +353,10 @@ await withBrowser(async (browser) => {
       });
     const ep0 = await emojiPicker();
     check('직접 입력 → 리스너 피커가 바로 뜬다 (칸 이름은 리스너)', !!ep0 && ep0.length > 10 && ep0.some((o) => o.includes('기본 아이콘')) && ep0.some((o) => o.includes('노우사기')) && !ep0.some((o) => o.includes('우사다 페코라')), `${ep0?.length} ${ep0?.slice(0, 3).join(' | ')}`);
+    const secs = await page.evaluate(() =>
+      Array.from(document.querySelector('[data-arca-command="dialogue-emoji-picker"]').shadowRoot.querySelectorAll('.picker .sec'), (e) => e.textContent.trim()),
+    );
+    check('리스너 피커 맨 위는 프리셋 묶음 (시트 emoji presets)', secs[0] === '프리셋' && ep0.some((o) => o.includes('나레이션')), secs.slice(0, 3).join(','));
     await page.keyboard.type('🐰');
     await sleep(400);
     const ep1 = await emojiPicker();
@@ -413,6 +417,19 @@ await withBrowser(async (browser) => {
     const r5 = await dialogueRows();
     const last = r5.find((r, i) => i > 0 && r.other && r.name === presetName);
     check('리스너 프리셋 → 그 줄의 기타 화자', !!last, JSON.stringify(r5.map((r) => [r.other, r.name])));
+    // 프리셋: 별명(해설)으로 찾아 고르면 프리셋 이름(나레이션)을 채운다
+    await page.keyboard.press('F3');
+    await sleep(300);
+    await page.keyboard.press('0');
+    await sleep(800);
+    await page.keyboard.type('해설');
+    await sleep(400);
+    await page.keyboard.press('Enter');
+    await sleep(400);
+    const presetPicked = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-name')?.value ?? '');
+    check('프리셋을 별명으로 찾아 고르면 프리셋 이름을 채운다', presetPicked === '나레이션', presetPicked);
+    await page.keyboard.press('Enter');
+    await sleep(500);
     // 넣지 않고 버린다 (프로필 사진 올리기는 사이트 쓰기라 하지 않는다)
     await page.keyboard.press('Escape');
     await sleep(300);

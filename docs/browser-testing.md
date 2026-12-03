@@ -55,5 +55,5 @@
 | `pnpm browser:firefox start [url...]` | 테스트 Firefox 시작 (`status`, `stop`, `restart`) |
 | `pnpm browser:install [--firefox] [--only=<id>,…]` | 테스트 서버 스크립트를 Tampermonkey에 설치(아카커맨드 먼저, 타 워크트리 락 시 중단) |
 | `pnpm browser:check [--firefox] [url] [초]` | `[ArcaCommand]`·`[HololiveCommand]` 로그 및 오류 확인 (`--keep`, `--all-errors`) |
-| `pnpm browser:test [--firefox]` | 기능 테스트(`tools/browser/command-check.mjs`): 팔레트 `/cc`·`/tw`, 본문 `/e`(목록·그리드)·`/tw`·`/cc`·`/d`(졸업 멤버 `-g`·기타 화자·리스너 프리셋), 세부 설정이 실행 때마다 반영되는지(`/tw` 링크 주소), 공통 설정 동작 버튼(끝나면 모두 기본값으로 되돌림) |
+| `pnpm browser:test [--firefox]` | 기능 테스트(`tools/browser/command-check.mjs`): 팔레트 `/cc`·`/tw`, 본문 `/e`(목록·그리드)·`/tw`·`/cc`·`/d`(졸업 멤버 `-g`·기타 화자·리스너·프리셋), 세부 설정이 실행 때마다 반영되는지(`/tw` 링크 주소), 공통 설정 동작 버튼(끝나면 모두 기본값으로 되돌림) |
 | `pnpm browser:stop [--chrome \| --firefox] [--force]` | 테스트 브라우저 종료(타 워크트리 락 시 `--force` 없으면 건너뜀) |

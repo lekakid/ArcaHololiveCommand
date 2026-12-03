@@ -22,6 +22,7 @@ const API_CACHE_MAX_LENGTH = 100000;
 function apiResources_() {
   return {
     members: { load: readMemberRows_, sheets: [MEMBERS_SHEET_NAME], cacheSeconds: 600 },
+    presets: { load: readPresetRows_, sheets: [PRESETS_SHEET_NAME], cacheSeconds: 600 },
     // 수출입은행 API 호출 횟수는 gas/exchange.js가 직접 제한한다 (요청 매개변수·이 캐시와 상관없이)
     exchange: { load: readExchangeRates_, cacheSeconds: 600 },
   };

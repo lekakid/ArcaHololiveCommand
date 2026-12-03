@@ -3,6 +3,7 @@ import { client } from '../client.js';
 import { loadMembers, filterGraduated, buildIndex } from '../common/members/api.js';
 import { buildHtml, findAllDialogues, findDialogue, matchMembers, parseDialogue, readPhotos } from './dialogue/dialogue.js';
 import { DialogueEditor } from './dialogue/editor.js';
+import { loadPresets } from './dialogue/presets.js';
 
 /** 명령어 텍스트의 자리 (enter의 ctx.target()) @typedef {import('arca-command-client').CommandTarget} Command */
 
@@ -26,6 +27,8 @@ export default function dialogueCommand(signal) {
   let allIndex = [];
   /** 모든 멤버 (다시 고칠 때 대화문의 멤버를 찾는다. 졸업 멤버 포함) @type {import('../common/members/api.js').Member[]} */
   let all = [];
+  /** 기타 화자 프리셋 (gas/presets.js) @type {import('./dialogue/presets.js').Preset[]} */
+  let presets = [];
   /** 에디터를 열 때의 세부 설정 값 */
   let opts = { photos: true };
   /** 에디터를 연 명령어 @type {Command | null} */
@@ -43,6 +46,7 @@ export default function dialogueCommand(signal) {
     editor ??= new DialogueEditor({
       getIndex: (includeGraduated) => (includeGraduated ? allIndex : index),
       getMembers,
+      getPresets: () => presets,
       photoOf,
       photos: () => opts.photos,
       // 고치는 대화문도 함께 읽는다 (에디터가 열린 동안 본문은 바뀌지 않는다)
@@ -148,6 +152,10 @@ export default function dialogueCommand(signal) {
     allIndex = buildIndex(withEmoji);
     index = buildIndex(filterGraduated(withEmoji, false));
     editor?.refresh();
+  }, signal);
+  loadPresets((list) => {
+    if (signal.aborted) return;
+    presets = list;
   }, signal);
 }
 

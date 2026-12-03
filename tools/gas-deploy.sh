@@ -15,7 +15,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-CHECK_RESOURCES=(members exchange)
+CHECK_RESOURCES=(members presets exchange)
 DESCRIPTION=""
 CHECK=1
 FORCE=0
