@@ -1,6 +1,6 @@
 import { log } from '../platform/log.js';
 import { client } from '../client.js';
-import { loadMembers, filterGraduated, INCLUDE_GRADUATED_OPTION, buildIndex } from '../common/members/api.js';
+import { loadMembers, filterGraduated, buildIndex } from '../common/members/api.js';
 import { buildHtml, findAllDialogues, findDialogue, matchMembers, parseDialogue, readPhotos } from './dialogue/dialogue.js';
 import { DialogueEditor } from './dialogue/editor.js';
 
@@ -13,7 +13,7 @@ import { DialogueEditor } from './dialogue/editor.js';
  * 커서가 이미 넣은 대화문 안에 있으면 그 대화문을 읽어 고친다.
  * 아니면 새로 만들어 그 자리에 넣되, 본문에 대화문이 이미 있으면 새로 만들지 그중 하나를 고칠지 먼저 묻는다.
  * 에디터는 처음 열 때 만든다 (본문이 없는 페이지에서는 만들지 않는다).
- * 세부 설정(졸업 멤버 포함·프로필 사진)은 에디터를 열 때의 값을 닫을 때까지 쓴다.
+ * 세부 설정(프로필 사진)은 에디터를 열 때의 값을 닫을 때까지 쓴다. 졸업 멤버는 에디터의 피커 버튼으로 넣는다.
  *
  * 프로필 사진: 본문의 대화문에 그 멤버 사진이 이미 있으면 그 주소를 다시 쓴다(서버가 페이지를 열 때 조회 키를 새로 붙여 둔다).
  * 없으면 에디터의 3단계(사진 올리기)에서 멤버마다 한 장씩 올린 뒤, 사진을 넣은 대화문을 넣는다.
@@ -27,7 +27,7 @@ export default function dialogueCommand(signal) {
   /** 모든 멤버 (다시 고칠 때 대화문의 멤버를 찾는다. 졸업 멤버 포함) @type {import('../common/members/api.js').Member[]} */
   let all = [];
   /** 에디터를 열 때의 세부 설정 값 */
-  let opts = { includeGraduated: false, photos: true };
+  let opts = { photos: true };
   /** 에디터를 연 명령어 @type {Command | null} */
   let cmd = null;
   /** 고치는 중인 대화문 @type {HTMLTableElement | null} */
@@ -41,7 +41,7 @@ export default function dialogueCommand(signal) {
 
   function getEditor() {
     editor ??= new DialogueEditor({
-      getIndex: () => (opts.includeGraduated ? allIndex : index),
+      getIndex: (includeGraduated) => (includeGraduated ? allIndex : index),
       getMembers,
       photoOf,
       photos: () => opts.photos,
@@ -84,12 +84,11 @@ export default function dialogueCommand(signal) {
         if (signal.aborted) return;
         const found = ctx.target();
         if (!found || editor?.isOpen) return;
-        opts = { includeGraduated: !!ctx.options.includeGraduated, photos: !!ctx.options.photos };
+        opts = { photos: !!ctx.options.photos };
         open(getEditor(), found);
       },
       defaultEnabled: true,
       options: [
-        INCLUDE_GRADUATED_OPTION,
         {
           key: 'photos',
           label: '프로필 사진',

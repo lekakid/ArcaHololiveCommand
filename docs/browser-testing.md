@@ -4,7 +4,7 @@
 
 ## 프로필 및 브라우저 연결
 
-- 프로필 경로: 저장소 밖 `~/.browser-test-profiles/hololive-command/{chrome,firefox,downloads,locks}` (`AHA_PROFILES` 환경 변수로 변경 가능).
+- 프로필 경로: 저장소 밖 `~/.browser-test-profiles/hololive-command/{chrome,firefox,downloads,locks}` (`ACC_PROFILES` 환경 변수로 변경 가능).
 - 디버그 포트: `puppeteer.launch` 대신 실행 파일을 직접 띄워 연결한다(Chrome `9339`, Firefox `9340`).
 - 프로필 폴더 이름과 디버그 포트는 `tools/scripts.mjs`의 `TEST_BROWSER` 한 곳에서 정한다.
 - 로컬 네트워크 접근 검사 비활성화 설정은 `tools/browser/chrome.mjs`·`firefox.mjs`에 포함되어 프로필 재생성 시에도 자동 적용된다.
@@ -18,8 +18,8 @@
 
 ## 테스트 서버(`dev:test`)와 스크립트 설치
 
-- 자동화 테스트는 포트 `3201`부터 빈 포트(사용자 포트 `3200`·`3210`·`3220`·`3230`·`3231` 제외)를 골라 띄우고 포트 정보를 `node_modules/.cache/aha-dev-test.json`에 기록한다(`tools/dev-test.mjs`). `profiles.mjs`의 `devPorts`가 현재 작업 폴더의 포트 파일을 읽어 사용한다.
-- `pnpm dev:test`는 서버를 백그라운드(`dev-test.mjs serve`)로 띄우고, 모든 서버가 응답하면 포트를 출력하고 바로 끝난다. 서버 출력은 `node_modules/.cache/aha-dev-test.log`에 쌓이고, 뜨지 못하면 그 끝부분을 보이며 코드 1로 끝난다. 셸을 붙잡지 않으므로 백그라운드 실행이나 `| tail` 없이 그대로 부른다.
+- 자동화 테스트는 포트 `3201`부터 빈 포트(사용자 포트 `3200`·`3210`·`3220`·`3230`·`3231` 제외)를 골라 띄우고 포트 정보를 `node_modules/.cache/acc-dev-test.json`에 기록한다(`tools/dev-test.mjs`). `profiles.mjs`의 `devPorts`가 현재 작업 폴더의 포트 파일을 읽어 사용한다.
+- `pnpm dev:test`는 서버를 백그라운드(`dev-test.mjs serve`)로 띄우고, 모든 서버가 응답하면 포트를 출력하고 바로 끝난다. 서버 출력은 `node_modules/.cache/acc-dev-test.log`에 쌓이고, 뜨지 못하면 그 끝부분을 보이며 코드 1로 끝난다. 셸을 붙잡지 않으므로 백그라운드 실행이나 `| tail` 없이 그대로 부른다.
 - 다른 저장소(아카커맨드)는 여러 작업 폴더가 함께 띄우므로 vite 프로세스 락을 끄고(`--bypass-lock`) 의존성 캐시를 포트마다 나눈다(`node_modules/.vite-test-<포트>`).
 - 테스트할 스크립트 목록은 `tools/scripts.mjs` 한 곳에 정의한다.
 - 아카커맨드와 함께 띄우기 위해 커밋하지 않는 `tools/siblings.local.json`에 아카커맨드 경로를 적는다(저장소 루트 기준 상대 경로, 해당 저장소에 `pnpm install` 완료 필요). 자세한 예시는 [README.md](../README.md)를 본다.
@@ -43,7 +43,7 @@
 - **테스트 스크립트 안에서 브라우저를 닫지 않는다.** 종료 여부는 에이전트가 턴 끝에서 판단한다.
 - `.claude/settings.json`의 Stop 훅(`tools/browser/turn-end.mjs`)이 턴 종료 시 (다른 작업 폴더가 락을 잡지 않은) 열린 테스트 브라우저를 감지해 1회 종료를 막고 알린다.
 - 사용자가 개입해야 할 때(로그인·인증·화면 확인 요청 등)만 열어 두고 응답에 이유를 명시하며, 그 외에는 `pnpm browser:stop`으로 닫는다.
-- **브라우저 락**: `withBrowser` 진입 시 Chrome·Firefox별로 락을 잡는다. 해당 작업 폴더의 테스트 서버가 살아 있거나 30분 내 사용 기록이 있으면 활성 락으로 보고 오류 후 중단한다(다른 브라우저를 쓰거나 종료 확인 후에만 `AHA_LOCK_STEAL=1` 사용). 락은 `pnpm dev:test:stop` 또는 `pnpm browser:stop`으로 해제된다.
+- **브라우저 락**: `withBrowser` 진입 시 Chrome·Firefox별로 락을 잡는다. 해당 작업 폴더의 테스트 서버가 살아 있거나 30분 내 사용 기록이 있으면 활성 락으로 보고 오류 후 중단한다(다른 브라우저를 쓰거나 종료 확인 후에만 `ACC_LOCK_STEAL=1` 사용). 락은 `pnpm dev:test:stop` 또는 `pnpm browser:stop`으로 해제된다.
 - 락 획득 시 현재 서버가 띄우는 스크립트 중 다른 작업 폴더가 설치한 기록이 있으면 경고를 띄우므로 `browser:install`로 재설치한다.
 
 ## 명령어 목록

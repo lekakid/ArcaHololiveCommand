@@ -20,18 +20,6 @@ import { SAMPLE_MEMBERS } from './sample.js';
  */
 
 /**
- * 멤버를 다루는 명령어가 함께 쓰는 세부 설정: 졸업 멤버를 후보에 넣을지. 명령어의 `options`에 넣고 `filterGraduated`로 거른다.
- * @type {import('arca-command-client').OptionDef}
- */
-export const INCLUDE_GRADUATED_OPTION = {
-  key: 'includeGraduated',
-  label: '졸업 멤버 포함',
-  description: '시트에서 졸업으로 표시한 멤버도 후보에 넣는다',
-  type: 'toggle',
-  default: false,
-};
-
-/**
  * 졸업 멤버를 뺀다 (include가 참이면 그대로 둔다)
  * @param {Member[]} members
  * @param {boolean} include

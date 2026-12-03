@@ -279,6 +279,25 @@ await withBrowser(async (browser) => {
     await sleep(1500);
     const editor = await hostText(page, 'dialogue-editor');
     check('본문 /d → 대화문 에디터', !!editor && editor.length > 10, editor?.slice(0, 80));
+    // 멤버 피커의 졸업 멤버 포함 버튼: Alt+G로 켜면 버튼이 눌리고 후보가 늘어난다 (졸업 멤버가 있을 때)
+    const dialoguePicker = () =>
+      page.evaluate(() => {
+        const p = document.querySelector('[data-arca-command="dialogue-picker"]')?.shadowRoot?.querySelector('.picker');
+        if (!p || p.hidden) return null;
+        const t = p.querySelector('.toggle');
+        return { items: p.querySelectorAll('[role="option"]').length, pressed: t?.getAttribute('aria-pressed'), text: t?.title ?? '' };
+      });
+    const g0 = await dialoguePicker();
+    await page.keyboard.down('Alt');
+    await page.keyboard.press('KeyG');
+    await page.keyboard.up('Alt');
+    await sleep(400);
+    const g1 = await dialoguePicker();
+    check(
+      '대화문 피커 Alt+G → 졸업 멤버 포함',
+      g0?.pressed === 'false' && g1?.pressed === 'true' && g1.items >= g0.items,
+      `${g0?.text} ${g0?.items} → ${g1?.pressed} ${g1?.items}`,
+    );
     await page.keyboard.press('Escape');
     await sleep(400);
     await page.keyboard.press('Escape');

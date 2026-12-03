@@ -22,7 +22,7 @@
 
 - `index.js`: 공통 설정 섹션(`CommonSection`: 동작 버튼 `멤버 목록 새로 받기`). `client.js`가 import하므로 이 파일과 여기서 가져오는 파일(`data.js` 등)은 `client.js`를 import하지 않는다
 - `api.js`: 공개 입구
-- `data.js`: 멤버 목록 불러오기(`loadMembers`·`refreshMembers`, 서버 리소스 `members`), `filterGraduated`·`INCLUDE_GRADUATED_OPTION`(명령어의 `options`에 넣는 세부 설정), `twitterUrl`·`youtubeUrl`
+- `data.js`: 멤버 목록 불러오기(`loadMembers`·`refreshMembers`, 서버 리소스 `members`), `filterGraduated`, `twitterUrl`·`youtubeUrl`
 - `search.js`: 멤버 검색(이름·영어 이름·별명·유닛, `buildIndex`·`search`·`groupItems`)
 - `hangul.js`: 초성 검색·조합 중인 마지막 글자 맞추기
 - `photo.js`: 멤버 프로필 사진 받기(`loadPhoto` → 96px JPEG, 캐시는 `platform/local-cache.js`)
@@ -43,7 +43,7 @@ export default function emojiCommand(signal) {
 ```
 
 - **설정은 명령어가 들고 등록한다**: `defaultEnabled`(기본 true), `options`(`toggle`·`select`), `actions`(설정 화면 동작 버튼, `run`이 돌려준 글자를 안내에 보이고 던지면 실패로 보임). 값의 저장은 클라이언트가 한다(`createClient`의 `storage`, 저장 키는 `name`). 기본값과 다른 것만 저장하므로 기본값을 바꾸면 손대지 않은 값은 새 기본값을 따른다. 이름을 바꾸면 저장한 값을 잃는다.
-- **세부 설정 값은 콜백이 불릴 때마다 받는다**: `suggest({ args, flags, view, options })`, `run({ args, flags, choice, options })`, `enter(ctx)`·`pick(choice, ctx)`의 `ctx.options`. 값이 바뀌어도 다시 등록하지 않으므로, 등록할 때 값을 붙잡아 두지 않는다(예: 졸업 멤버 포함 여부는 인덱스를 둘 다 만들어 두고 `suggest`에서 고른다). 에디터처럼 열려 있는 동안 값이 바뀌면 안 되는 화면은 열 때의 값을 닫을 때까지 쓴다.
+- **세부 설정 값은 콜백이 불릴 때마다 받는다**: `suggest({ args, flags, view, options })`, `run({ args, flags, choice, options })`, `enter(ctx)`·`pick(choice, ctx)`의 `ctx.options`. 값이 바뀌어도 다시 등록하지 않으므로, 등록할 때 값을 붙잡아 두지 않는다(예: 대화문의 프로필 사진 사용 여부는 에디터를 열 때 읽는다). 에디터처럼 열려 있는 동안 값이 바뀌면 안 되는 화면은 열 때의 값을 닫을 때까지 쓴다.
 - **켜기/끄기**: 꺼진 명령어도 등록한 채로 두고 아카커맨드가 목록·팔레트에서 뺀다. 명령어가 켜짐을 확인하거나 등록을 거두지 않는다.
 - **설정 화면 목록**: 맨 위 `공통 설정`, 그 아래 `main.js`의 `COMMANDS` 순서. 이름은 명령어의 `title`(`arca-command-client` 0.4.1+, 40자까지)이고, 설명은 `description`이다.
   - `title`은 `기능 이름 (/<name>, /별명…)`으로 적는다(예: `트위터 링크 (/tw, /x, /트위터)`). 목록에서는 끝의 괄호를 떼어 `트위터 링크`로, 상세 화면에서는 전체와 그 옆에 `/<name>`을 보인다. 입력 필드 목록·팔레트에는 쓰이지 않는다.
@@ -130,5 +130,5 @@ export default function emojiCommand(signal) {
 - 멤버 관련 API는 모두 `src/common/members/api.js`에서 import한다.
 - `loadMembers` → 필터링 → `buildIndex` → `suggest`에서 `memberCandidate`·`memberGroups`를 반환한다(`photo` 옵션 사용 시 정의에 `picture: loadPhoto` 추가). 비명령어 UI는 `createMemberPicker`를 사용한다.
 - 새 멤버 속성이 필요하면 스프레드시트 `members` 시트에 열을 추가하고 `src/common/members/data.js`의 `Member`·`sanitize`를 함께 갱신한다.
-- 졸업 멤버 포함은 명령어마다 `INCLUDE_GRADUATED_OPTION`을 `options`에 넣고, 졸업 멤버를 뺀 인덱스와 넣은 인덱스를 둘 다 만들어 `flags.g || options.includeGraduated`로 고른다.
+- 졸업 멤버는 세부 설정이 아니라 플래그 `-g`로 넣는다. 졸업 멤버를 뺀 인덱스와 넣은 인덱스를 둘 다 만들어 `flags.g`로 고른다(플래그가 없는 대화문은 피커의 켜기/끄기 버튼 `toggles`로 넣는다).
 - 멤버 계정 링크 명령어(트위터·유튜브 등)는 `setupMemberLinkCommand(spec, { openTab, signal })`로 구현한다. 세부 설정은 `spec.options`로 넘기고, `spec.url(account, options)`·`openTab(url, background, options)`이 그때의 값을 받는다.

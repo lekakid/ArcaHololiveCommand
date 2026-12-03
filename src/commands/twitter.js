@@ -1,12 +1,12 @@
 import { GM_openInTab } from '$';
-import { twitterUrl, INCLUDE_GRADUATED_OPTION, setupMemberLinkCommand } from '../common/members/api.js';
+import { twitterUrl, setupMemberLinkCommand } from '../common/members/api.js';
 
 /**
  * `/tw 이름·기수·별명` (`/x`·`/트위터`도 같다)
  * - 명령어 팔레트: 후보를 골라 그 멤버의 트위터(X)를 새 탭으로 연다
  * - 글쓰기 본문·댓글창: 커서 아래 후보에서 Enter로 링크를 넣고, Ctrl+Enter로 트위터를 배경 탭으로 연다. `/tw` + Enter는 그리드 피커
  * 계정이 여럿(서브 계정)인 멤버는 고른 뒤 어느 계정인지 한 번 더 고른다
- * `-g`: 졸업 멤버 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/tw -g 코코`)
+ * 졸업 멤버는 빼고 찾는다. `-g`: 졸업 멤버까지 찾는다 (`/tw -g 코코`)
  * @param {AbortSignal} signal
  */
 export default function twitterCommand(signal) {
@@ -43,7 +43,6 @@ export default function twitterCommand(signal) {
           type: 'toggle',
           default: false,
         },
-        INCLUDE_GRADUATED_OPTION,
       ],
     },
     {

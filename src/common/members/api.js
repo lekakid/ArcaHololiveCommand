@@ -10,7 +10,7 @@
  * @typedef {import('./candidates.js').MemberCandidateOptions} MemberCandidateOptions
  */
 
-export { loadMembers, refreshMembers, filterGraduated, INCLUDE_GRADUATED_OPTION, twitterUrl, youtubeUrl } from './data.js';
+export { loadMembers, refreshMembers, filterGraduated, twitterUrl, youtubeUrl } from './data.js';
 export { buildIndex, search, groupItems } from './search.js';
 export { loadPhoto } from './photo.js';
 export { photoGlyph } from './photo-glyph.js';

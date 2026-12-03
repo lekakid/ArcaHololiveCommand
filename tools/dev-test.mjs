@@ -1,15 +1,15 @@
 // 자동화 테스트용 개발 서버. tools/scripts.mjs의 스크립트(홀로라이브 커맨드와 tools/siblings.local.json에 적은 아카커맨드)의 개발 서버를 저마다 빈 포트에 띄운다.
 // 사용자가 직접 띄우는 `pnpm dev`의 포트(scripts.mjs의 USER_PORTS)는 쓰지 않고, 3201부터 빈 포트를 고른다.
 //   node tools/dev-test.mjs [start]   서버를 백그라운드로 띄우고, 모두 응답하면 포트를 출력하고 바로 끝난다
-//                                     (서버 출력은 node_modules/.cache/aha-dev-test.log. 실패하면 그 끝부분을 보이고 코드 1)
+//                                     (서버 출력은 node_modules/.cache/acc-dev-test.log. 실패하면 그 끝부분을 보이고 코드 1)
 //   node tools/dev-test.mjs serve     서버를 띄우고 끝날 때까지 붙어 있는다 (하나가 끝나면 모두 내린다. start가 이것을 백그라운드로 띄운다)
 //   node tools/dev-test.mjs status    이 작업 폴더의 테스트용 서버 포트·PID
 //   node tools/dev-test.mjs stop      이 작업 폴더의 테스트용 서버를 끈다
 // stop은 이 작업 폴더가 잡은 테스트 브라우저 락(tools/browser/lock.mjs)도 푼다.
-// 띄운 포트는 node_modules/.cache/aha-dev-test.json에 { pid, ports: { <스크립트 id>: 포트 } }로 적어 두고(띄운 순서대로),
+// 띄운 포트는 node_modules/.cache/acc-dev-test.json에 { pid, ports: { <스크립트 id>: 포트 } }로 적어 두고(띄운 순서대로),
 // 테스트 도구(tools/browser/profiles.mjs의 devPorts)가 읽는다. pid는 서버들을 띄운 이 프로세스다.
 // 작업 폴더(워크트리)마다 따로 적으므로 여러 세션이 함께 테스트해도 서로의 서버를 쓰지 않는다.
-// 포트를 정해 쓰려면 AHA_DEV_PORT 환경 변수를 준다: 그 포트부터 스크립트 순서대로 하나씩 쓴다 (사용자 포트와 겹치면 받지 않는다).
+// 포트를 정해 쓰려면 ACC_DEV_PORT 환경 변수를 준다: 그 포트부터 스크립트 순서대로 하나씩 쓴다 (사용자 포트와 겹치면 받지 않는다).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -18,11 +18,11 @@ import { fileURLToPath } from 'node:url';
 import { USER_PORTS, activeScripts, missingSiblings } from './scripts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const STATE_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.json');
+export const STATE_FILE = path.join(ROOT, 'node_modules', '.cache', 'acc-dev-test.json');
 /** stop이 떠 있는 서버에 내려 달라고 남기는 요청 파일 */
-const STOP_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.stop');
+const STOP_FILE = path.join(ROOT, 'node_modules', '.cache', 'acc-dev-test.stop');
 /** start가 백그라운드로 띄운 serve의 출력 */
-const LOG_FILE = path.join(ROOT, 'node_modules', '.cache', 'aha-dev-test.log');
+const LOG_FILE = path.join(ROOT, 'node_modules', '.cache', 'acc-dev-test.log');
 /** start가 서버 준비를 기다리는 최대 시간 */
 const READY_TIMEOUT_MS = 60_000;
 
@@ -60,13 +60,13 @@ export function readState() {
 
 /** 스크립트마다 포트를 고른다 @param {{ id: string }[]} SCRIPTS @returns {Promise<Record<string, number>>} */
 async function pickPorts(SCRIPTS) {
-  const fixed = Number(process.env.AHA_DEV_PORT);
+  const fixed = Number(process.env.ACC_DEV_PORT);
   /** @type {Record<string, number>} */
   const ports = {};
   if (fixed) {
     SCRIPTS.forEach((s, i) => (ports[s.id] = fixed + i));
     const clash = Object.values(ports).find((p) => USER_PORTS.includes(p));
-    if (clash) throw new Error(`${clash}은 사용자용 개발 서버 포트라 테스트에 쓰지 않는다 (AHA_DEV_PORT=${fixed})`);
+    if (clash) throw new Error(`${clash}은 사용자용 개발 서버 포트라 테스트에 쓰지 않는다 (ACC_DEV_PORT=${fixed})`);
     return ports;
   }
   let p = FIRST_PORT;
@@ -123,7 +123,7 @@ async function serve() {
     const vite = path.join(cwd, 'node_modules', 'vite', 'bin', 'vite.js');
     // 의존성 캐시를 사용자 서버(node_modules/.vite)·다른 작업 폴더의 테스트 서버와 나눈다: 포트마다 따로
     // (각 패키지 vite.config.js의 cacheDir, 패키지 폴더 기준). 다른 저장소(아카커맨드)는 여러 작업 폴더가 함께 띄우기 때문이다
-    const env = { ...process.env, AHA_VITE_CACHE_DIR: `node_modules/.vite-test-${ports[s.id]}` };
+    const env = { ...process.env, ACC_VITE_CACHE_DIR: `node_modules/.vite-test-${ports[s.id]}` };
     // 그래서 vite의 프로세스 락(같은 프로젝트에 dev 서버 하나)은 끈다. 켜 두면 다른 작업 폴더의 테스트 서버나 사용자 `pnpm dev`가
     // 아카커맨드를 띄워 두었을 때 테스트 서버가 뜨지 못한다
     const args = [vite, ...(s.config ? ['--config', s.config] : []), '--port', String(ports[s.id]), '--strictPort', '--bypass-lock'];

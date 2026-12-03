@@ -1,9 +1,13 @@
 import css from './style.css?inline';
-import { THEME_CSS } from 'arca-command-client';
+import { THEME_CSS, KEY_HINT_CSS, renderKeyHint } from 'arca-command-client';
 import { client } from '../../client.js';
 import { stopKeyLeaks } from '../../platform/dom.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
 import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '../../common/members/api.js';
+
+/** 졸업 멤버 포함 버튼의 학사모 아이콘 */
+const GRADUATED_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>';
 
 /**
  * 대화문 에디터. 화면 중앙의 대화상자로, Shadow DOM 안에 그린다. 두 단계로 나뉜다.
@@ -11,6 +15,7 @@ import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '.
  * 0단계(선택, 본문에 대화문이 이미 있을 때만): 새로 만들지, 있는 대화문 중 하나를 고칠지 고른다 (choose()).
  *   ↑↓·Tab으로 옮기고 Enter로 고른다. 숫자 키 1~9는 그 번째를 바로 고른다.
  * 1단계(멤버 고르기): 대화에 나올 멤버를 그리드 피커(ui/picker)에서 차례로 고른다.
+ *   졸업 멤버는 빠져 있고, 피커 검색창 안의 학사모 버튼(졸업 멤버 포함, Alt+G)을 켜면 함께 나온다. 에디터를 열 때마다 꺼진 채로 시작한다.
  *   피커는 고를 때마다 닫히지 않고 검색어만 비운다. 위치는 열 때 정한 자리에 두고, 칩이 늘어도 따라 움직이지 않는다.
  *   Esc로 피커를 닫고 Enter(`다음`)로 2단계로 간다.
  *   고른 순서가 2단계에서 순환하는 순서다. 칩의 ✕로 뺀다.
@@ -40,7 +45,7 @@ import { loadPhoto, search, groupItems, photoGlyph, createMemberPicker } from '.
 export class DialogueEditor {
   /**
    * @param {object} opts
-   * @param {() => import('../../common/members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버
+   * @param {(includeGraduated: boolean) => import('../../common/members/api.js').IndexedItem[]} opts.getIndex 고를 수 있는 멤버 (includeGraduated: 졸업 멤버도 넣을지)
    * @param {() => import('../../common/members/api.js').Member[]} opts.getMembers 모든 멤버 (표기 이름을 비웠을 때 시트 이름을 찾는다)
    * @param {(id: string) => string} opts.photoOf 멤버 아이디 → 프로필 사진 주소 (쓰지 않거나 없으면 ''). 있으면 이모지 대신 그린다
    * @param {() => Map<string, string>} opts.existingPhotos 같은 글에 이미 올린 사진 (멤버 아이디 → 이미지 주소). 이 멤버들은 올리지 않는다
@@ -49,7 +54,9 @@ export class DialogueEditor {
    * @param {() => void} opts.onCancel
    */
   constructor({ getIndex, getMembers, photoOf, existingPhotos, photos, onApply, onCancel }) {
-    this.getIndex = getIndex;
+    this.getIndexOf = getIndex;
+    /** 피커에 졸업 멤버도 보일지 (피커의 버튼으로 바꾼다) */
+    this.includeGraduated = false;
     this.getMembers = getMembers;
     this.photoOf = photoOf;
     this.existingPhotos = existingPhotos;
@@ -79,11 +86,11 @@ export class DialogueEditor {
     this.host = document.createElement('div');
     this.host.setAttribute(client.hostAttribute, 'dialogue-editor');
     const root = this.host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${THEME_CSS}${css}</style>
+    root.innerHTML = `<style>${THEME_CSS}${KEY_HINT_CSS}${css}</style>
       <div class="backdrop" hidden>
-        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="aha-dialogue-title">
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="acc-dialogue-title">
           <header class="head">
-            <h2 id="aha-dialogue-title" class="title"></h2>
+            <h2 id="acc-dialogue-title" class="title"></h2>
             <span class="step"></span>
             <button type="button" class="close" aria-label="닫기">✕</button>
           </header>
@@ -191,10 +198,22 @@ export class DialogueEditor {
         title: '대화에 넣을 멤버 선택',
         placeholder: '이름·별명·초성·두문자로 검색 · Esc로 고르기 끝',
         emptyText: '일치하는 멤버가 없습니다',
-        listHint: () => '',
+        listHint: () => [],
         photo: (m) => this.photoOf(m.id),
         // 칩을 눌러 멤버를 빼는 동안에는 피커를 닫지 않는다 (뺀 멤버는 스크롤을 그대로 둔 채 목록에 다시 나온다)
         keepOpen: (path) => path.some((el) => el instanceof Element && el.classList.contains('chip')),
+        toggles: [
+          {
+            label: '졸업 멤버 포함',
+            icon: GRADUATED_ICON,
+            key: 'g',
+            get: () => this.includeGraduated,
+            set: (on) => {
+              this.includeGraduated = on;
+              this.refreshCandidates();
+            },
+          },
+        ],
       },
       {
         // 고를 때마다 닫지 않고 검색어만 비워 이어서 고르게 한다
@@ -244,6 +263,7 @@ export class DialogueEditor {
     this.isOpen = true;
     this.editing = editing;
     this.uploaded = new Map();
+    this.includeGraduated = false;
     this.confirmDiscard = false;
     this.title.textContent = editing ? '대화문 고치기' : '대화문 만들기';
     this.rows.replaceChildren();
@@ -399,6 +419,11 @@ export class DialogueEditor {
     );
     this.nextButton.disabled = this.stage === 'members' && !this.members.length;
     this.resetHint();
+  }
+
+  /** 피커에서 고를 수 있는 멤버 (졸업 멤버는 버튼을 켰을 때만) */
+  getIndex() {
+    return this.getIndexOf(this.includeGraduated);
   }
 
   /** 시트에 있는 멤버 이름 (아이디가 없거나 목록에 없으면 '') @param {Speaker} m */
@@ -968,20 +993,12 @@ export class DialogueEditor {
    * @param {string | (string | [string, string])[]} parts @param {boolean} [warn]
    */
   showHint(parts, warn = false) {
+    // [키, 설명]은 renderKeyHint로 키 모양을 그리고, 글자만인 것은 그대로 같은 묶음(.key-item)으로 둔다
+    const box = document.createElement('span');
     const items = (typeof parts === 'string' ? [parts] : parts).map((part) => {
-      const item = document.createElement('span');
-      item.className = 'hk';
-      if (typeof part === 'string') {
-        item.textContent = part;
-        return item;
-      }
-      const [keys, desc] = part;
-      keys.split('+').forEach((k, i) => {
-        if (i) item.append('+');
-        item.append(Object.assign(document.createElement('kbd'), { textContent: k }));
-      });
-      item.append(` ${desc}`);
-      return item;
+      if (typeof part === 'string') return Object.assign(document.createElement('span'), { className: 'key-item', textContent: part });
+      renderKeyHint(box, [part]);
+      return /** @type {HTMLElement} */ (box.firstElementChild);
     });
     this.hint.replaceChildren(...items);
     this.hint.classList.toggle('warn', warn);

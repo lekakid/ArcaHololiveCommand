@@ -8,7 +8,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 10vh;
-  background: var(--aha-dim);
+  background: var(--acc-dim);
 }
 
 .backdrop[hidden] {
@@ -22,11 +22,11 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 10px;
-  background: var(--aha-bg);
-  color: var(--aha-fg);
-  box-shadow: var(--aha-shadow);
+  background: var(--acc-bg);
+  color: var(--acc-fg);
+  box-shadow: var(--acc-shadow);
   font: 14px/1.45 system-ui, sans-serif;
 }
 
@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   padding: 12px 16px 10px;
-  border-bottom: 1px solid var(--aha-border);
+  border-bottom: 1px solid var(--acc-border);
 }
 
 .title {
@@ -56,17 +56,17 @@ button {
   background: none;
   padding: 2px 6px;
   border-radius: 6px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 .close:hover {
-  background: var(--aha-hover);
+  background: var(--acc-hover);
 }
 
 .step {
   margin-right: 8px;
   font-size: 12px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 /* ── 단계별로 보일 것 ── */
@@ -107,9 +107,9 @@ button {
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 8px;
-  background: var(--aha-field);
+  background: var(--acc-field);
 }
 
 .upload .glyph {
@@ -128,19 +128,19 @@ button {
 .upload .status {
   flex: none;
   font-size: 12px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 .upload[data-state='done'] .status {
-  color: var(--aha-active);
+  color: var(--acc-active);
 }
 
 .upload[data-state='fail'] {
-  border-color: var(--aha-warn);
+  border-color: var(--acc-warn);
 }
 
 .upload[data-state='fail'] .status {
-  color: var(--aha-warn);
+  color: var(--acc-warn);
 }
 
 .dialog[data-stage='upload'] .back {
@@ -164,16 +164,16 @@ button {
   align-items: flex-start;
   gap: 2px;
   padding: 8px 12px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 8px;
-  background: var(--aha-field);
+  background: var(--acc-field);
   text-align: left;
 }
 
 .choice:hover,
 .choice:focus-visible {
-  border-color: var(--aha-active);
-  background: var(--aha-hover);
+  border-color: var(--acc-active);
+  background: var(--acc-hover);
   outline: none;
 }
 
@@ -185,7 +185,7 @@ button {
   max-width: 100%;
   overflow: hidden;
   font-size: 12px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -219,9 +219,9 @@ button {
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 999px;
-  background: var(--aha-field);
+  background: var(--acc-field);
   font-size: 13px;
 }
 
@@ -234,28 +234,28 @@ button {
 .chip .x {
   margin-left: 2px;
   font-size: 11px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 button.chip:hover,
 button.chip:focus-visible {
-  border-color: var(--aha-warn);
+  border-color: var(--acc-warn);
   outline: none;
 }
 
 .add-member {
   padding: 3px 10px;
-  border: 1px dashed var(--aha-border);
+  border: 1px dashed var(--acc-border);
   border-radius: 999px;
   background: none;
   font-size: 13px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 .add-member:hover,
 .add-member:focus-visible {
-  border-color: var(--aha-active);
-  color: var(--aha-active);
+  border-color: var(--acc-active);
+  color: var(--acc-active);
   outline: none;
 }
 
@@ -306,8 +306,8 @@ button.chip:focus-visible {
 
 .who button:hover,
 .who button:focus-visible {
-  border-color: var(--aha-border);
-  background: var(--aha-hover);
+  border-color: var(--acc-border);
+  background: var(--acc-hover);
   outline: none;
 }
 
@@ -344,7 +344,7 @@ button.chip:focus-visible {
 .who .name {
   overflow: hidden;
   font-size: 11px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -358,8 +358,8 @@ button.chip:focus-visible {
   padding: 6px 12px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--aha-bubble);
-  color: var(--aha-bubble-fg);
+  background: var(--acc-bubble);
+  color: var(--acc-bubble-fg);
   font: inherit;
   line-height: 1.5;
   resize: none;
@@ -367,12 +367,12 @@ button.chip:focus-visible {
 }
 
 .say:focus {
-  border-color: var(--aha-active);
+  border-color: var(--acc-active);
   outline: none;
 }
 
 .say::placeholder {
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 .del {
@@ -382,7 +382,7 @@ button.chip:focus-visible {
   border: none;
   border-radius: 6px;
   background: none;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
   font-size: 12px;
   opacity: 0.5;
 }
@@ -393,12 +393,12 @@ button.chip:focus-visible {
 }
 
 .del:hover {
-  background: var(--aha-hover);
+  background: var(--acc-hover);
 }
 
 /* 이 줄에만 쓴 표기 이름 */
 .who .name.custom {
-  color: var(--aha-fg);
+  color: var(--acc-fg);
   font-style: italic;
 }
 
@@ -407,7 +407,7 @@ button.chip:focus-visible {
 }
 
 .who.editing {
-  border-color: var(--aha-active);
+  border-color: var(--acc-active);
 }
 
 /* ── 줄의 멤버 선택 목록 ── */
@@ -425,11 +425,11 @@ button.chip:focus-visible {
   flex-direction: column;
   gap: 1px;
   padding: 6px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 10px;
-  background: var(--aha-bg);
-  color: var(--aha-fg);
-  box-shadow: var(--aha-shadow);
+  background: var(--acc-bg);
+  color: var(--acc-fg);
+  box-shadow: var(--acc-shadow);
   font: 13px/1.4 system-ui, sans-serif;
   scrollbar-width: thin;
 }
@@ -441,7 +441,7 @@ button.chip:focus-visible {
 .menu-title {
   padding: 2px 8px 6px;
   font-size: 11px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
 .menu-item {
@@ -477,7 +477,7 @@ button.chip:focus-visible {
 .menu-item .check {
   flex: none;
   width: 14px;
-  color: var(--aha-active);
+  color: var(--acc-active);
   font-weight: 700;
   text-align: center;
 }
@@ -487,9 +487,9 @@ button.chip:focus-visible {
   min-width: 18px;
   box-sizing: border-box;
   padding: 0 4px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 4px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
@@ -500,13 +500,13 @@ button.chip:focus-visible {
 }
 
 .menu-item[aria-selected='true'] .label {
-  color: var(--aha-active);
+  color: var(--acc-active);
   font-weight: 600;
 }
 
 .menu-item:hover,
 .menu-item:focus-visible {
-  background: var(--aha-hover);
+  background: var(--acc-hover);
   outline: none;
 }
 
@@ -517,7 +517,7 @@ button.chip:focus-visible {
   border: none;
   outline: none;
   background: transparent;
-  color: var(--aha-fg);
+  color: var(--acc-fg);
   font: inherit;
   font-size: 11px;
   line-height: inherit;
@@ -533,7 +533,7 @@ button.chip:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid var(--aha-border);
+  border-top: 1px solid var(--acc-border);
 }
 
 /* 대사 쓰기는 안내할 키가 많아 안내문을 버튼 위 한 줄로 따로 둔다 */
@@ -553,44 +553,31 @@ button.chip:focus-visible {
   align-items: center;
   gap: 4px 12px;
   font-size: 12px;
-  color: var(--aha-sub);
+  color: var(--acc-sub);
 }
 
-.hint .hk {
-  white-space: nowrap;
-}
-
-.hint kbd {
-  display: inline-block;
-  min-width: 18px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  border: 1px solid var(--aha-border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--aha-field);
-  color: var(--aha-fg);
-  font: 11px/16px system-ui, sans-serif;
-  text-align: center;
+/* 묶음 사이는 .hint의 gap으로 띄운다 (KEY_HINT_CSS의 margin을 쓰면 줄이 바뀐 첫 묶음도 들여 쓰인다) */
+.hint .key-item ~ .key-item {
+  margin-left: 0;
 }
 
 .hint.warn {
-  color: var(--aha-warn);
+  color: var(--acc-warn);
 }
 
 .foot button {
   padding: 5px 12px;
-  border: 1px solid var(--aha-border);
+  border: 1px solid var(--acc-border);
   border-radius: 6px;
-  background: var(--aha-bg);
+  background: var(--acc-bg);
 }
 
 .foot button:hover {
-  background: var(--aha-hover);
+  background: var(--acc-hover);
 }
 
 .foot button.primary {
-  border-color: var(--aha-active);
-  background: var(--aha-active);
+  border-color: var(--acc-active);
+  background: var(--acc-active);
   color: #fff;
 }

@@ -1,12 +1,12 @@
 import { GM_openInTab } from '$';
-import { youtubeUrl, INCLUDE_GRADUATED_OPTION, setupMemberLinkCommand } from '../common/members/api.js';
+import { youtubeUrl, setupMemberLinkCommand } from '../common/members/api.js';
 
 /**
  * `/yt 이름·기수·별명` (`/유튜브`도 같다)
  * - 명령어 팔레트: 후보를 골라 그 멤버의 유튜브 채널을 새 탭으로 연다
  * - 글쓰기 본문·댓글창: 커서 아래 후보에서 Enter로 링크를 넣고, Ctrl+Enter로 채널을 배경 탭으로 연다
  * 채널이 여럿(서브 채널)인 멤버는 고른 뒤 어느 채널인지 한 번 더 고른다
- * `-g`: 졸업 멤버 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/yt -g 아쿠아`)
+ * 졸업 멤버는 빼고 찾는다. `-g`: 졸업 멤버까지 찾는다 (`/yt -g 아쿠아`)
  * @param {AbortSignal} signal
  */
 export default function youtubeCommand(signal) {
@@ -32,7 +32,6 @@ export default function youtubeCommand(signal) {
           type: 'toggle',
           default: false,
         },
-        INCLUDE_GRADUATED_OPTION,
       ],
     },
     {

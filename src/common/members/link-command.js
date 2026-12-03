@@ -11,8 +11,8 @@ import { loadPhoto } from './photo.js';
  * - 글쓰기 본문·댓글창: 커서 아래 후보에서 Enter로 링크를 넣고, Ctrl+Enter로 계정을 배경 탭으로 연다(목록은 그대로).
  *   키워드 없이 `/<명령어>` + Enter를 치면 검색창과 그리드 피커(기수·유닛 그룹)를 연다
  * 계정이 여럿(서브 계정)인 멤버는 고른 뒤 어느 계정인지 한 번 더 고른다 (Candidate.options)
- * 플래그 `-g`: 졸업 멤버도 포함 설정이 꺼져 있어도 이번만 졸업 멤버까지 찾는다 (`/tw -g 코코`, `/tw -g` + Enter 그리드 피커)
- * 세부 설정 값(options)은 콜백이 불릴 때마다 받으므로 설정을 바꿔도 다시 등록하지 않는다. `includeGraduated`(INCLUDE_GRADUATED_OPTION)는 여기서 쓴다
+ * 졸업 멤버는 빼고 찾는다. 플래그 `-g`: 졸업 멤버까지 찾는다 (`/tw -g 코코`, `/tw -g` + Enter 그리드 피커)
+ * 세부 설정 값(options)은 콜백이 불릴 때마다 받으므로 설정을 바꿔도 다시 등록하지 않는다
  *
  * @typedef {object} LinkCommandSpec
  * @property {string} name        명령어 이름 (예: 'tw')
@@ -40,10 +40,10 @@ const FLAGS = [{ key: 'g', description: '졸업 멤버도 검색' }];
 export function setupMemberLinkCommand(spec, { openTab, signal }) {
   /** 그 계정이 등록된 졸업하지 않은 멤버 @type {import('./search.js').IndexedItem[]} */
   let index = [];
-  /** 졸업 멤버까지 넣은 것 (`-g`, 졸업 멤버 포함 설정) @type {import('./search.js').IndexedItem[]} */
+  /** 졸업 멤버까지 넣은 것 (`-g`) @type {import('./search.js').IndexedItem[]} */
   let allIndex = [];
-  /** 플래그·설정에 맞는 검색 대상 @param {Record<string, true | string>} flags @param {Record<string, any>} options */
-  const getIndex = (flags, options) => (flags.g || options.includeGraduated ? allIndex : index);
+  /** 플래그에 맞는 검색 대상 @param {Record<string, true | string>} flags */
+  const getIndex = (flags) => (flags.g ? allIndex : index);
   /** @param {import('./data.js').Member} m */
   const accounts = (m) => m[spec.field];
 
@@ -95,8 +95,8 @@ export function setupMemberLinkCommand(spec, { openTab, signal }) {
         ctrlEnter: `${spec.service} 열기`,
       },
       // 그리드에서 검색어가 없으면 기수·유닛 그룹, 그 밖에는 점수순
-      suggest({ args, flags, view, options }) {
-        const items = getIndex(flags, options);
+      suggest({ args, flags, view }) {
+        const items = getIndex(flags);
         if (view === 'grid' && !args.trim()) return memberGroups(groupItems(items), look);
         return search(items, args).map((r) => memberCandidate(r, look));
       },
