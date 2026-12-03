@@ -115,8 +115,6 @@ export class Picker {
     this.toggleBar.append(...this.toggleButtons);
     // 버튼 자리만큼 검색창 오른쪽을 비운다
     this.host.style.setProperty('--acc-toggles', String(this.toggles.length));
-    // 버튼을 눌러도 검색창의 포커스가 빠지지 않게 한다
-    this.toggleBar.addEventListener('mousedown', (e) => e.preventDefault());
     this.toggleBar.addEventListener('click', (e) => {
       const i = this.toggleButtons.indexOf(/** @type {Element} */ (e.target).closest('.toggle'));
       if (i >= 0) this.flip(i);
@@ -126,8 +124,11 @@ export class Picker {
     this.input.placeholder = this.options.placeholder;
     this.host.style.setProperty('--acc-cols', String(this.columns));
 
-    // 후보를 눌러도 에디터·검색창의 포커스가 빠지지 않게 한다
-    this.body.addEventListener('mousedown', (e) => e.preventDefault());
+    // 피커 안(후보·버튼·상태 표시줄·그룹 제목·여백)을 눌러도 에디터·검색창의 포커스가 빠지지 않게 한다.
+    // 막지 않으면 포커스가 페이지로 빠져 글자·Esc·Alt 단축키가 피커에 들어오지 않는다. 검색창을 누른 것만 그대로 둔다(커서 옮기기·선택)
+    this.panel.addEventListener('mousedown', (e) => {
+      if (e.composedPath()[0] !== this.input) e.preventDefault();
+    });
     this.body.addEventListener('click', (e) => {
       const cell = e.target.closest('[data-index]');
       if (cell) this.pick(Number(cell.dataset.index));

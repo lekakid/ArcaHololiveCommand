@@ -298,6 +298,19 @@ await withBrowser(async (browser) => {
       g0?.pressed === 'false' && g1?.pressed === 'true' && g1.items >= g0.items,
       `${g0?.text} ${g0?.items} → ${g1?.pressed} ${g1?.items}`,
     );
+    // 피커의 빈 곳(상태 표시줄)을 눌러도 검색창 포커스가 남아 Alt+G가 다시 듣는다
+    const statusAt = await page.evaluate(() => {
+      const r = document.querySelector('[data-arca-command="dialogue-picker"]').shadowRoot.querySelector('.status').getBoundingClientRect();
+      return { x: r.x + r.width - 4, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(statusAt.x, statusAt.y);
+    await sleep(300);
+    await page.keyboard.down('Alt');
+    await page.keyboard.press('KeyG');
+    await page.keyboard.up('Alt');
+    await sleep(400);
+    const g2 = await dialoguePicker();
+    check('대화문 피커 빈 곳을 누른 뒤에도 Alt+G', g2?.pressed === 'false', `${g1?.pressed} → ${g2?.pressed}`);
     await page.keyboard.press('Escape');
     await sleep(400);
     await page.keyboard.press('Escape');
