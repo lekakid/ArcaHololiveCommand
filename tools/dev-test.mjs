@@ -111,7 +111,7 @@ async function serve() {
       // Windows는 vite가 띄운 자식(esbuild)까지 끝내도록 트리째 내린다
       if (process.platform === 'win32' && c.pid) {
         try {
-          execFileSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' });
+          execFileSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
         } catch {
           c.kill();
         }
@@ -127,7 +127,8 @@ async function serve() {
     // 그래서 vite의 프로세스 락(같은 프로젝트에 dev 서버 하나)은 끈다. 켜 두면 다른 작업 폴더의 테스트 서버나 사용자 `pnpm dev`가
     // 아카커맨드를 띄워 두었을 때 테스트 서버가 뜨지 못한다
     const args = [vite, ...(s.config ? ['--config', s.config] : []), '--port', String(ports[s.id]), '--strictPort', '--bypass-lock'];
-    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // serve는 콘솔 없이(detached) 뜨므로 숨기지 않으면 Windows가 자식(vite)마다 새 콘솔 창을 띄운다
+    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     prefixLines(child.stdout, `[${s.id}]`);
     prefixLines(child.stderr, `[${s.id}]`);
     child.on('exit', (code) => {
@@ -235,7 +236,7 @@ async function stop() {
   while (isAlive(s.pid) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
   if (isAlive(s.pid)) {
     // 응답이 없으면(요청 파일을 모르는 옛 서버 등) 강제로 끝낸다. Windows는 자식(vite)까지 끝내도록 taskkill /T
-    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(s.pid), '/T', '/F'], { stdio: 'ignore' });
+    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(s.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     else process.kill(s.pid);
   }
   fs.rmSync(STATE_FILE, { force: true });
