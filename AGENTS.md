@@ -71,7 +71,7 @@ main은 client·commands를 쓴다
   - GM 저장소 접근은 `platform/storage.js`의 `createStore('<이름>')`만 쓴다(`GM_getValue` 직접 호출 금지). 예외: `client.js`는 설정 저장용으로 `GM_getValue`·`GM_setValue`를 `createClient`의 `storage`에 넘긴다(저장 키 `<명령어 name>`·`common:<id>`와 겹치는 `createStore` 이름을 쓰지 않는다).
   - 콘솔 출력은 `platform/log.js`(`log`, `error`)만 쓴다(`console.*` 직접 호출 금지).
   - `__BUILD_VERSION__`, `__DEBUG_BUILD__` 사용 파일 상단에 `/* global ... */`를 선언하고, 디버그 전용 코드는 `if (__DEBUG_BUILD__)`로 감싼다.
-- **Shadow DOM 및 UI**: 사이트 위 UI는 Shadow DOM 안에 만들고 스타일은 `?inline`으로 주입한다. 호스트에는 반드시 `stopKeyLeaks(host, onKeyDown)`(`platform/dom.js`), `THEME_CSS`, `client.isDark()`, `client.hostAttribute`를 적용한다. `stopKeyLeaks`가 window capture에서 키 이벤트를 끊으므로 Shadow DOM 내부 요소에 keydown을 붙이지 말고 `onKeyDown`에서 `e.composedPath()[0]`로 분기한다.
+- **Shadow DOM 및 UI**: 사이트 위 UI는 Shadow DOM 안에 만들고 스타일은 `?inline`으로 주입한다. 호스트에는 반드시 `stopKeyLeaks(host, onKeyDown)`(`arca-command-client`), `THEME_CSS`, `client.isDark()`, `client.hostAttribute`를 적용한다. `stopKeyLeaks`가 window capture에서 키 이벤트를 끊으므로 Shadow DOM 내부 요소에 keydown을 붙이지 말고 `onKeyDown`에서 `e.composedPath()[0]`로 분기한다.
 - **환경·언어**: 빌드 대상 `chrome117`·`firefox130`, `emptyOutDir: false` 유지. 주석과 사용자 문구는 한국어로 쓴다.
 
 | 주요 명령 | 역할 |
