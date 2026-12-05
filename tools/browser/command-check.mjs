@@ -436,6 +436,44 @@ await withBrowser(async (browser) => {
     await page.keyboard.press('Escape');
     await sleep(400);
 
+    // 멤버 없이: 1단계에서 아무도 고르지 않고 다음 → 첫 줄의 직접 입력(리스너 피커)부터 → 기타 화자로만 써서 넣는다
+    await clearBody(page);
+    await page.keyboard.type('/d');
+    await sleep(800);
+    await page.keyboard.press('Enter');
+    await sleep(1500);
+    await page.keyboard.press('Escape'); // 피커 닫기
+    await sleep(300);
+    const nextOn = await page.evaluate(() => !document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.next').disabled);
+    check('멤버 없이도 다음 버튼이 켜져 있다', nextOn);
+    await page.keyboard.down('Control');
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Control');
+    await sleep(800);
+    const noMemberTitles = await editorQuery('.menu .menu-title');
+    const ep2 = await emojiPicker();
+    check('멤버 없이 대사 쓰기 → 첫 줄의 직접 입력이 바로 열린다 (기타 구역만)', noMemberTitles.join(',') === '기타' && !!ep2, `${noMemberTitles.join(',')} ${ep2?.length}`);
+    await page.keyboard.type('🐰');
+    await sleep(400);
+    await page.keyboard.press('Enter');
+    await sleep(400);
+    await page.keyboard.type('매니저');
+    await page.keyboard.press('Enter');
+    await sleep(500);
+    await page.keyboard.type('첫 줄');
+    await page.keyboard.press('Enter');
+    await sleep(300);
+    await page.keyboard.type('둘째 줄');
+    const r6 = await dialogueRows();
+    check('멤버 없이: 새 줄은 윗줄의 기타 화자 그대로', r6.length === 2 && r6.every((r) => r.other && r.name === '매니저'), JSON.stringify(r6.map((r) => [r.other, r.name])));
+    await page.keyboard.down('Control');
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Control');
+    await sleep(800);
+    const inserted = await page.$eval('.fr-element', (e) => ({ rows: e.querySelectorAll('table tr').length, text: e.textContent ?? '' }));
+    check('멤버 없이 쓴 대화문을 넣는다', inserted.rows >= 2 && inserted.text.includes('매니저') && inserted.text.includes('둘째 줄'), `${inserted.rows} ${inserted.text.slice(0, 60)}`);
+    await clearBody(page);
+
     // --- 공통 설정의 동작 버튼
     await openSettings(page, ME.id);
     await selectItem(page, '공통 설정');
