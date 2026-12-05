@@ -19,7 +19,7 @@
 1. 아카커맨드: <https://github.com/ArcaCommand/arca-command-core/releases/latest/download/ArcaCommand.user.js>
 2. 홀로라이브 커맨드: <https://github.com/lekakid/ArcaHololiveCommand/releases/latest/download/HololiveCommand.user.js>
 
-아카커맨드가 없으면 페이지 아래에 설치 안내가 뜬다. 명령어마다 켜고 끄는 설정·세부 설정은 Tampermonkey 메뉴의 `설정`이나 `/settings`로 연다.
+아카커맨드가 없으면 페이지 아래에 설치 안내가 뜬다. 명령어마다 켜고 끄는 설정·세부 설정은 `/settings`로 연다.
 
 ## 프로젝트 구성
 

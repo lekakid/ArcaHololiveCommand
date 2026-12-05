@@ -1,7 +1,6 @@
 import css from './style.css?inline';
-import { THEME_CSS, KEY_HINT_CSS, renderKeyHint } from 'arca-command-client';
+import { THEME_CSS, KEY_HINT_CSS, renderKeyHint, stopKeyLeaks } from 'arca-command-client';
 import { client } from '../../client.js';
-import { stopKeyLeaks } from '../../platform/dom.js';
 import { twemoji } from '../../ui/twemoji.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
 import { loadPhoto, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';

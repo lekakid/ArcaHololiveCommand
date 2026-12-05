@@ -6,7 +6,7 @@
 
 | 경로 | 역할 |
 | --- | --- |
-| `src/main.js` | 진입점: `setupClientMenu`·`setupClientNotice` → `COMMANDS`를 차례로 등록(한 명령어의 오류가 다른 등록을 막지 않음) → `client.ready` 뒤 로드 로그 |
+| `src/main.js` | 진입점: `setupClientNotice` → `COMMANDS`를 차례로 등록(한 명령어의 오류가 다른 등록을 막지 않음) → `client.ready` 뒤 로드 로그 |
 | `src/client.js` | 아카커맨드 클라이언트(`createClient`: `storage`·`common`)와 `PAGE` export |
 | `src/commands/<이름>.js` | 명령어 하나. `export default function <이름>Command(signal)`이 `client.registerCommand`를 부른다 |
 | `src/commands/<이름>/` | 그 명령어만 쓰는 내부 모듈·`style.css`·테스트 (필요할 때만) |
@@ -70,7 +70,6 @@ export default function emojiCommand(signal) {
 - `arca-command-client`는 npm 패키지(`package.json`의 `dependencies`)로 받는다. `PROTOCOL` 버전(0.x 동안은 minor)이 바뀌면 아카커맨드도 같은 프로토콜 버전이어야 연동된다.
 - 메시지는 `window`의 CustomEvent에 **JSON 문자열만** 싣는다. 후보·`value`·결과는 JSON 직렬화 가능한 값만 사용한다.
 - 아카커맨드가 나중에 추가한 호스트 서비스는 구버전에 없을 수 있다(없는 서비스는 `call` 거절, `fire` 무시). 필요 시 `client.supports(이름)`로 먼저 확인해 분기한다.
-- Tampermonkey 메뉴는 `setupClientMenu(client, { register: GM_registerMenuCommand, unregister: GM_unregisterMenuCommand, signal })`로 등록한다.
 - 아카커맨드 미설치·프로토콜 버전 불일치 안내는 `setupClientNotice(client, { never, signal })`로 띄운다(`never`: 다시 보지 않기 값을 이 스크립트 GM 저장소에 보관, 설치 버튼은 기본 주소 `ARCA_COMMAND_INSTALL_URL` 사용).
 - **라이브러리(`arca-command-client` 0.2.0+)**: 다른 스크립트와 기능을 주고받을 때 이벤트를 직접 쓰지 않고 아카커맨드를 경유하는 라이브러리 API를 사용한다.
   - 제공: `client.provide({ name: 'hololive-command/<서비스>', version, methods }, signal)` — 이름 앞부분은 반드시 `hololive-command`여야 하며, 받은 인자와 `this.from`은 신뢰하지 말고 검증한다.

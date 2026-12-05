@@ -32,7 +32,7 @@
     "browser:stop": "node tools/browser/stop.mjs"
   },
   "dependencies": {
-    "arca-command-client": "^0.6.0"
+    "arca-command-client": "^0.11.0"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",
