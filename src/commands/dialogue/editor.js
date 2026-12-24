@@ -6,6 +6,7 @@ import { createKeyRouter } from '../../platform/ime-keys.js';
 import { error } from '../../platform/log.js';
 import { loadPhoto, squareJpeg, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';
 import { firstEmoji } from './dialogue.js';
+import { CropDialog } from './crop.js';
 
 /** 이모지를 고르지 않은 기타 화자의 이모지 */
 const OTHER_EMOJI = '👤';
@@ -52,6 +53,7 @@ const GRADUATED_ICON =
  *   리스너는 리스너 이름·멤버 이름으로 찾는다. 검색창에 이모지를 직접 넣으면 그 이모지만 쓴다. Esc로 닫으면 👤인 채로 이름 칸으로 간다.
  *   이모지 칸을 누르면(Enter) 리스너 피커를 다시 연다.
  *   이모지 대신 사진을 쓸 수도 있다: 이모지 칸 옆의 사진 버튼으로 파일을 고르거나, 칸을 고치는 중에 이미지를 붙여넣는다(Ctrl+V).
+ *   고른 사진은 `사진 자르기` 창(crop.js)에서 쓸 부분을 고른다. 취소하면 원래 것을 둔다.
  *   사진은 96×96 JPEG로 잘라 메모리에만 두고, 넣을 때 3단계에서 올린다. 리스너 피커에서 이모지를 고르면 사진을 뺀다.
  *   Tab / Shift+Tab은 이모지 → 사진 → 이름 순서로 돈다.
  *   기타 화자는 멤버 목록·순환에 들지 않는다. 기타 화자 줄의 F2(이름 누르기)는 그 줄의 이모지·사진·이름을 고친다.
@@ -176,6 +178,8 @@ export class DialogueEditor {
     this.skipButton = /** @type {HTMLButtonElement} */ (root.querySelector('.skip'));
     this.uploads = /** @type {HTMLElement} */ (root.querySelector('.uploads'));
     this.fileInput = /** @type {HTMLInputElement} */ (root.querySelector('.photo-file'));
+    /** 고른 사진에서 쓸 부분을 고르는 창 */
+    this.crop = new CropDialog(root);
     this.fileInput.addEventListener('change', () => {
       const file = this.fileInput.files?.[0];
       if (file && this.otherEdit && this.otherEdit === this.fileTarget) this.useOtherPhoto(file);
@@ -470,6 +474,7 @@ export class DialogueEditor {
     this.picker.close();
     this.emojiPicker.close();
     this.otherEdit = null;
+    this.crop.close();
     this.backdrop.hidden = true;
     this.rows.replaceChildren();
     this.choices.replaceChildren();
@@ -990,6 +995,7 @@ export class DialogueEditor {
     if (!ed) return;
     this.otherEdit = null;
     this.emojiPicker.close();
+    this.crop.close();
     if (ed.inMenu) {
       ed.box?.remove();
       return;
@@ -1164,8 +1170,8 @@ export class DialogueEditor {
   }
 
   /**
-   * 이미지를 정사각형 JPEG로 줄여 기타 화자 칸의 사진으로 둔다. 처리하는 사이에 칸이 닫혔거나
-   * 다른 사진·이모지를 골랐으면 버린다
+   * 자르기 창에서 고른 부분을 정사각형 JPEG로 줄여 기타 화자 칸의 사진으로 둔다.
+   * 취소하면 원래 것을 둔다. 처리하는 사이에 칸이 닫혔거나 다른 사진·이모지를 골랐으면 버린다
    * @param {Blob} file
    */
   async useOtherPhoto(file) {
@@ -1175,9 +1181,32 @@ export class DialogueEditor {
     ed.loading = token;
     ed.commitAfterLoad = false;
     const stale = () => this.otherEdit !== ed || ed.loading !== token;
+    // 앞의 사진을 자르는 중이면 새 사진으로 갈아탄다
+    if (this.crop.isOpen) {
+      this.crop.close();
+      ed.input.focus();
+    }
     let key;
+    /** @type {ImageBitmap | undefined} */
+    let source;
     try {
-      const blob = await squareJpeg(file);
+      source = await createImageBitmap(file);
+      if (stale()) return;
+      this.emojiPicker.close();
+      const back = /** @type {HTMLElement | null} */ (this.root.activeElement);
+      const area = await this.crop.open(source);
+      if (stale()) return;
+      if (!area) {
+        // 칸 밖을 눌러 두었어도 자동으로 정하지 않고 칸을 연 채로 둔다
+        ed.loading = null;
+        ed.commitAfterLoad = false;
+        ed.input.focus();
+        this.showOtherHint();
+        return;
+      }
+      // 창이 닫히며 포커스가 페이지로 빠지지 않게 한다. 칸 밖을 눌러 두었으면 누른 곳으로 돌아간다
+      (ed.commitAfterLoad && back?.isConnected ? back : ed.input).focus();
+      const blob = await squareJpeg(source, area);
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
       key = LOCAL_PHOTO + Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
       if (stale()) return;
@@ -1194,12 +1223,16 @@ export class DialogueEditor {
       ed.commitAfterLoad = false;
       this.showHint('이미지를 열지 못했습니다', true);
       return;
+    } finally {
+      source?.close();
     }
     ed.loading = null;
     ed.photo = key;
     ed.emojiButton.replaceChildren(this.glyphOf({ id: '', emoji: ed.emoji, name: '', photo: key }));
     if (ed.commitAfterLoad) {
       this.commitOther(false);
+      // 자르기 창을 거치며 포커스를 둘 곳이 없어졌으면 그 줄의 대사 필드로
+      if (!this.root.activeElement && ed.row.isConnected) focusText(ed.row, true);
       return;
     }
     this.showOtherHint();
@@ -1383,7 +1416,13 @@ export class DialogueEditor {
 
   /** @param {KeyboardEvent} e */
   onKeyDown(e) {
-    if (!this.isOpen || this.picker.isOpen || this.emojiPicker.isOpen) return;
+    if (!this.isOpen) return;
+    // 자르기 창이 열려 있으면 모든 키는 그 창의 것이다
+    if (this.crop.isOpen) {
+      this.crop.handleKey(e);
+      return;
+    }
+    if (this.picker.isOpen || this.emojiPicker.isOpen) return;
     if (this.stage === 'choose') {
       this.handleChooseKey(e);
       return;

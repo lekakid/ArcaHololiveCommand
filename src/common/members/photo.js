@@ -64,18 +64,26 @@ async function fetchBlob(url) {
   return res.response;
 }
 
-/** 가운데를 정사각형으로 잘라 PHOTO_SIZE로 줄인다. 투명한 부분은 흰색이 된다 (JPEG는 투명을 검게 남긴다) @param {Blob} blob @returns {Promise<Blob>} */
-export async function squareJpeg(blob) {
-  const bitmap = await createImageBitmap(blob);
-  const side = Math.min(bitmap.width, bitmap.height);
+/**
+ * 정사각형으로 잘라 PHOTO_SIZE로 줄인다. 투명한 부분은 흰색이 된다 (JPEG는 투명을 검게 남긴다)
+ * @param {Blob | ImageBitmap} source 넘겨받은 ImageBitmap은 닫지 않는다
+ * @param {{ x: number, y: number, side: number }} [crop] 자를 영역(원본 픽셀). 없으면 가운데
+ * @returns {Promise<Blob>}
+ */
+export async function squareJpeg(source, crop) {
+  const own = source instanceof Blob;
+  const bitmap = own ? await createImageBitmap(source) : source;
+  const side = crop?.side ?? Math.min(bitmap.width, bitmap.height);
+  const x = crop?.x ?? (bitmap.width - side) / 2;
+  const y = crop?.y ?? (bitmap.height - side) / 2;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PHOTO_SIZE;
   const g = canvas.getContext('2d');
   g.fillStyle = '#fff';
   g.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-  bitmap.close();
+  g.drawImage(bitmap, x, y, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  if (own) bitmap.close();
   const out = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
   if (!out) throw new Error('그림을 만들지 못했다');
   return out;
