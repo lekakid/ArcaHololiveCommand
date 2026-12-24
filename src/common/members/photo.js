@@ -64,13 +64,15 @@ async function fetchBlob(url) {
   return res.response;
 }
 
-/** 가운데를 정사각형으로 잘라 PHOTO_SIZE로 줄인다 @param {Blob} blob @returns {Promise<Blob>} */
-async function squareJpeg(blob) {
+/** 가운데를 정사각형으로 잘라 PHOTO_SIZE로 줄인다. 투명한 부분은 흰색이 된다 (JPEG는 투명을 검게 남긴다) @param {Blob} blob @returns {Promise<Blob>} */
+export async function squareJpeg(blob) {
   const bitmap = await createImageBitmap(blob);
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PHOTO_SIZE;
   const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
   g.imageSmoothingQuality = 'high';
   g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
   bitmap.close();

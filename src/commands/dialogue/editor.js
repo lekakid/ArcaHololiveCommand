@@ -3,15 +3,22 @@ import { THEME_CSS, KEY_HINT_CSS, renderKeyHint, stopKeyLeaks } from 'arca-comma
 import { client } from '../../client.js';
 import { twemoji } from '../../ui/twemoji.js';
 import { createKeyRouter } from '../../platform/ime-keys.js';
-import { loadPhoto, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';
+import { error } from '../../platform/log.js';
+import { loadPhoto, squareJpeg, search, groupItems, buildIndex, photoGlyph, createMemberPicker } from '../../common/members/api.js';
 import { firstEmoji } from './dialogue.js';
 
-/** 졸업 멤버 포함 버튼의 학사모 아이콘 */
 /** 이모지를 고르지 않은 기타 화자의 이모지 */
 const OTHER_EMOJI = '👤';
 /** 멤버 없이 쓸 때 화자를 정하지 않은 첫 줄의 기타 화자 이름 */
 const DEFAULT_OTHER_NAME = '화자';
+/** 이번에 고른 사진의 키 앞부분. 콜론이 있어 멤버 아이디와 겹치지 않는다 */
+const LOCAL_PHOTO = 'local:';
 
+/** 사진 고르기 버튼의 그림 아이콘 */
+const PHOTO_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3 3 3-3 5 5"/></svg>';
+
+/** 졸업 멤버 포함 버튼의 학사모 아이콘 */
 const GRADUATED_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>';
 
@@ -44,17 +51,21 @@ const GRADUATED_ICON =
  *   이름 칸으로 가서 이어서 고친다. 이름은 칸이 비었거나 앞서 고른 리스너 이름 그대로일 때만 바꾼다(직접 쓴 이름은 둔다).
  *   리스너는 리스너 이름·멤버 이름으로 찾는다. 검색창에 이모지를 직접 넣으면 그 이모지만 쓴다. Esc로 닫으면 👤인 채로 이름 칸으로 간다.
  *   이모지 칸을 누르면(Enter) 리스너 피커를 다시 연다.
- *   기타 화자는 멤버 목록·순환에 들지 않고, 사진 대신 이모지로 넣는다. 기타 화자 줄의 F2(이름 누르기)는 그 줄의 이모지·이름을 고친다.
+ *   이모지 대신 사진을 쓸 수도 있다: 이모지 칸 옆의 사진 버튼으로 파일을 고르거나, 칸을 고치는 중에 이미지를 붙여넣는다(Ctrl+V).
+ *   사진은 96×96 JPEG로 잘라 메모리에만 두고, 넣을 때 3단계에서 올린다. 리스너 피커에서 이모지를 고르면 사진을 뺀다.
+ *   Tab / Shift+Tab은 이모지 → 사진 → 이름 순서로 돈다.
+ *   기타 화자는 멤버 목록·순환에 들지 않는다. 기타 화자 줄의 F2(이름 누르기)는 그 줄의 이모지·사진·이름을 고친다.
  * - 멤버 필드의 이름을 누르거나 F2: 그 줄에만 보일 표기 이름을 고친다 (예: 한 줄만 `페코짱`). 멤버는 그대로라 순환·다시 고치기는 같은 멤버로 된다.
  *   Enter로 정하고 Esc로 그만둔다. 비우고 Enter면 멤버 이름으로 돌아간다. 그 줄의 멤버를 바꾸면 표기 이름도 풀린다.
- * 3단계(사진 올리기, 프로필 사진을 쓰고 올릴 사진이 있을 때만): 넣기를 누르면 같은 글에 아직 없는 멤버 사진을 멤버마다 한 장씩 올리며
- *   멤버마다 받는 중·올리는 중·완료·실패를 보인다. 다 올리면 사진을 넣은 대화문을 본문에 넣고 닫는다.
- *   실패하면 Enter·Ctrl+Enter(`다시 시도`)로 실패한 것만 다시 올리고, `이모지로 넣기`로 실패한 멤버는 이모지로 넣는다.
+ * 3단계(사진 올리기, 올릴 사진이 있을 때만): 넣기를 누르면 같은 글에 아직 없는 멤버 사진(프로필 사진을 쓸 때)과 기타 화자에게 고른 사진(설정과 상관없이)을
+ *   한 장씩 올리며 사진마다 받는 중(멤버만)·올리는 중·완료·실패를 보인다. 다 올리면 사진을 넣은 대화문을 본문에 넣고 닫는다.
+ *   실패하면 Enter·Ctrl+Enter(`다시 시도`)로 실패한 것만 다시 올리고, `이모지로 넣기`로 실패한 사진의 화자는 이모지로 넣는다.
  *   Esc·`대사 고치기`는 올리기를 멈추고 2단계로 돌아간다. 이미 올린 사진은 에디터를 닫을 때까지 기억해 다시 넣을 때 쓴다.
  * 1·2단계는 Esc로 닫는다 (고친 것이 있으면 한 번 더 눌러야 닫힌다).
  *
  * @typedef {import('./dialogue.js').Line} Line
- * @typedef {{ id: string, emoji: string, name: string, other?: boolean }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름, other는 기타 화자인지
+ * @typedef {{ id: string, emoji: string, name: string, other?: boolean, photo?: string }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름, other는 기타 화자인지.
+ *   photo는 기타 화자의 사진: 이번에 고른 사진의 키(`local:<JPEG의 SHA-256>`) 또는 본문에 이미 있는 이미지 주소
  * @typedef {HTMLDivElement & { speaker?: Speaker, label?: string }} RowEl
  * @typedef {string | [string, string]} HintItem  글자, 또는 [키, 설명]
  * @typedef {HintItem | { label: string, items: HintItem[] }} HintPart  안내문 한 칸, 또는 이름표를 단 묶음  label은 그 줄에만 보일 표기 이름 (없으면 '')
@@ -80,8 +91,12 @@ export class DialogueEditor {
     this.photoOf = photoOf;
     this.existingPhotos = existingPhotos;
     this.photos = photos;
-    /** 이번에 열어 둔 동안 올린 사진 (멤버 아이디 → 이미지 주소) @type {Map<string, string>} */
+    /** 이번에 열어 둔 동안 올린 사진 (멤버 아이디 또는 고른 사진의 키 → 이미지 주소) @type {Map<string, string>} */
     this.uploaded = new Map();
+    /** 이번에 열어 둔 동안 기타 화자에게 고른 사진 (`local:` 키 → 자른 JPEG) @type {Map<string, { blob: Blob, bitmap: ImageBitmap }>} */
+    this.customPhotos = new Map();
+    /** 사진 파일 창을 연 기타 화자 칸 @type {object | null} */
+    this.fileTarget = null;
     /** 3단계에서 넣을 줄 @type {Line[]} */
     this.pendingLines = [];
     /** 3단계 올리기를 멈출 때 @type {AbortController | null} */
@@ -119,7 +134,7 @@ export class DialogueEditor {
             <button type="button" class="add-member">+ 멤버 추가</button>
           </section>
           <div class="rows"></div>
-          <div class="uploads" role="list" aria-label="올릴 프로필 사진" tabindex="-1"></div>
+          <div class="uploads" role="list" aria-label="올릴 사진" tabindex="-1"></div>
           <footer class="foot">
             <span class="hint" role="status"></span>
             <button type="button" class="back">멤버 고치기</button>
@@ -129,7 +144,8 @@ export class DialogueEditor {
           </footer>
         </div>
         <div class="menu" role="listbox" aria-label="이 줄의 화자" hidden></div>
-      </div>`;
+      </div>
+      <input type="file" class="photo-file" accept="image/*" hidden>`;
     this.root = root;
     this.backdrop = root.querySelector('.backdrop');
     this.dialog = root.querySelector('.dialog');
@@ -146,7 +162,8 @@ export class DialogueEditor {
     /**
      * 기타 화자의 이모지·이름 칸 (목록 안의 직접 입력, 또는 줄의 F2 고치기)
      * preset은 프리셋·리스너를 골라 이름 칸에 채운 이름 (그대로면 다른 멤버를 골랐을 때 바꾼다)
-     * @type {{ row: RowEl, inMenu: boolean, emoji: string, emojiButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null, preset?: string } | null}
+     * photo는 고른 사진(Speaker.photo), loading은 처리 중인 사진의 표식, commitAfterLoad는 처리가 끝나면 정할지
+     * @type {{ row: RowEl, inMenu: boolean, emoji: string, photo: string, emojiButton: HTMLButtonElement, photoButton: HTMLButtonElement, input: HTMLInputElement, box: HTMLElement | null, preset?: string, loading?: object | null, commitAfterLoad?: boolean } | null}
      */
     this.otherEdit = null;
     /** 이모지 피커에 졸업 멤버도 보일지 */
@@ -158,6 +175,20 @@ export class DialogueEditor {
     this.backButton = /** @type {HTMLButtonElement} */ (root.querySelector('.back'));
     this.skipButton = /** @type {HTMLButtonElement} */ (root.querySelector('.skip'));
     this.uploads = /** @type {HTMLElement} */ (root.querySelector('.uploads'));
+    this.fileInput = /** @type {HTMLInputElement} */ (root.querySelector('.photo-file'));
+    this.fileInput.addEventListener('change', () => {
+      const file = this.fileInput.files?.[0];
+      if (file && this.otherEdit && this.otherEdit === this.fileTarget) this.useOtherPhoto(file);
+    });
+    // 기타 화자 칸을 고치는 중에 붙여넣은 이미지는 그 사진으로 쓴다 (사이트 에디터로 새지 않게 여기서 끊는다)
+    root.addEventListener('paste', (e) => {
+      if (!this.otherEdit) return;
+      const file = Array.from(/** @type {ClipboardEvent} */ (e).clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.useOtherPhoto(file);
+    });
 
     root.querySelector('.close').addEventListener('click', () => this.cancel());
     this.addMemberButton.addEventListener('click', () => this.openPicker());
@@ -339,6 +370,7 @@ export class DialogueEditor {
     this.isOpen = true;
     this.editing = editing;
     this.uploaded = new Map();
+    this.clearCustomPhotos();
     this.includeGraduated = false;
     this.confirmDiscard = false;
     this.title.textContent = editing ? '대화문 고치기' : '대화문 만들기';
@@ -349,7 +381,7 @@ export class DialogueEditor {
     // 기타 화자는 멤버 목록에 넣지 않고 그 줄에만 둔다
     const speakerOf = (l) =>
       l.other
-        ? { id: '', emoji: l.emoji || OTHER_EMOJI, name: l.name, other: true }
+        ? { id: '', emoji: l.emoji || OTHER_EMOJI, name: l.name, other: true, ...(l.photo && { photo: l.photo }) }
         : { id: l.id, emoji: l.emoji, name: this.defaultName(l) || l.name };
     for (const l of lines) if (!l.other) this.addMember(speakerOf(l), false);
     let last = null;
@@ -450,6 +482,7 @@ export class DialogueEditor {
 
   destroy() {
     this.close();
+    this.clearCustomPhotos();
     this.picker.destroy();
     this.emojiPicker.destroy();
     this.releaseKeys();
@@ -625,13 +658,49 @@ export class DialogueEditor {
     }
     const prev = /** @type {RowEl | null} */ (row.previousElementSibling ?? row.nextElementSibling);
     row.remove();
+    this.updateStep();
     if (prev) focusText(prev, true);
   }
 
-  /** 멤버 이미지: 프로필 사진(없으면 이모지, 2·3개면 대각선) @param {Speaker} speaker */
+  /** 화자 이미지: 기타 화자에게 고른 사진, 멤버 프로필 사진(없으면 이모지, 2·3개면 대각선) @param {Speaker} speaker */
   glyphOf(speaker) {
+    if (speaker.photo) return this.customGlyph(speaker.photo, speaker.emoji);
     const photo = this.photoOf(speaker.id);
     return photo ? photoGlyph(photo, speaker.emoji) : emojiGlyph(speaker.emoji);
+  }
+
+  /**
+   * 기타 화자의 동그란 사진. 고른 사진은 canvas에 그리고(사이트 CSP가 blob:·data: 이미지를 막는다), 본문에서 읽은 주소는 <img>로 그린다.
+   * 그릴 수 없으면 이모지
+   * @param {string} photo Speaker.photo @param {string} emoji
+   */
+  customGlyph(photo, emoji) {
+    const span = Object.assign(document.createElement('span'), { className: 'photo' });
+    if (photo.startsWith(LOCAL_PHOTO)) {
+      const bitmap = this.customPhotos.get(photo)?.bitmap;
+      if (!bitmap) return emojiGlyph(emoji);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      span.append(canvas);
+      return span;
+    }
+    const img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', () => {
+      span.className = '';
+      span.replaceChildren(emojiGlyph(emoji));
+    });
+    img.src = photo;
+    span.append(img);
+    return span;
+  }
+
+  /** 고른 사진을 버린다 */
+  clearCustomPhotos() {
+    for (const { bitmap } of this.customPhotos.values()) bitmap.close();
+    this.customPhotos.clear();
   }
 
   /** @param {RowEl} row @param {Speaker} speaker @param {string} [label] 그 줄에만 보일 표기 이름 (멤버를 바꾸면 풀린다) */
@@ -647,6 +716,7 @@ export class DialogueEditor {
     name.classList.toggle('custom', !!row.label);
     if (speaker.other) name.title = `기타 화자 ${speaker.name} · 눌러서 고치기 (F2)`;
     else name.title = row.label ? `${speaker.name} (이 줄만 '${row.label}') · 눌러서 바꾸기 (F2)` : '이 줄의 표기 이름 바꾸기 (F2)';
+    this.updateStep();
   }
 
   /** 줄의 표기 이름 필드를 연다 @param {RowEl} row */
@@ -839,23 +909,30 @@ export class DialogueEditor {
   /* ── 기타 화자 ── */
 
   /**
-   * 기타 화자의 이모지 버튼과 이름 칸
-   * @param {string} emoji @param {string} name @param {string} inputClass
+   * 기타 화자의 이모지 버튼, 사진 버튼, 이름 칸. 사진이 있으면 이모지 버튼에 사진을 보인다
+   * @param {string} emoji @param {string} name @param {string} inputClass @param {string} [photo]
    */
-  buildOtherFields(emoji, name, inputClass) {
+  buildOtherFields(emoji, name, inputClass, photo = '') {
     const emojiButton = document.createElement('button');
     emojiButton.type = 'button';
     emojiButton.className = 'other-emoji';
     emojiButton.title = '이모지 고르기 (Enter)';
     emojiButton.setAttribute('aria-label', '기타 화자 이모지 고르기');
-    emojiButton.append(emojiGlyph(emoji));
+    emojiButton.append(this.glyphOf({ id: '', emoji, name, photo }));
+    const photoButton = document.createElement('button');
+    photoButton.type = 'button';
+    photoButton.className = 'other-photo';
+    photoButton.title = '사진 고르기 (이름 칸에서 Ctrl+V로 붙여넣기)';
+    photoButton.setAttribute('aria-label', '기타 화자 사진 고르기');
+    photoButton.innerHTML = PHOTO_ICON;
+    photoButton.addEventListener('click', () => this.openPhotoFile());
     const input = document.createElement('input');
     input.className = inputClass;
     input.value = name;
     input.placeholder = name || '이름';
     input.setAttribute('aria-label', '기타 화자 이름');
     input.spellcheck = false;
-    return { emojiButton, input };
+    return { emojiButton, photoButton, input };
   }
 
   /** 목록의 `직접 입력…` 자리에 이모지·이름 칸을 연다 */
@@ -863,13 +940,13 @@ export class DialogueEditor {
     const row = this.menuRow;
     if (!row || this.otherEdit) return;
     const add = this.menu.querySelector('.menu-item.add');
-    const { emojiButton, input } = this.buildOtherFields(OTHER_EMOJI, '', 'other-name');
+    const { emojiButton, photoButton, input } = this.buildOtherFields(OTHER_EMOJI, '', 'other-name');
     const box = Object.assign(document.createElement('div'), { className: 'other-form' });
     const fields = Object.assign(document.createElement('div'), { className: 'other-fields' });
-    fields.append(emojiButton, input);
-    box.append(fields, Object.assign(document.createElement('div'), { className: 'other-note', textContent: '이모지 칸을 누르면 리스너 목록을 다시 연다 · 그대로 두면 👤' }));
+    fields.append(emojiButton, photoButton, input);
+    box.append(fields, Object.assign(document.createElement('div'), { className: 'other-note', textContent: '이모지 또는 사진을 고르세요 · Ctrl+V로 사진 붙여넣기' }));
     add?.replaceWith(box);
-    this.otherEdit = { row, inMenu: true, emoji: OTHER_EMOJI, emojiButton, input, box };
+    this.otherEdit = { row, inMenu: true, emoji: OTHER_EMOJI, photo: '', emojiButton, photoButton, input, box };
     this.placeMenu();
     input.focus();
     this.showOtherHint();
@@ -885,16 +962,18 @@ export class DialogueEditor {
     const who = /** @type {HTMLElement} */ (row.querySelector('.who'));
     const pick = /** @type {HTMLElement} */ (who.querySelector('button.pick'));
     const nameButton = /** @type {HTMLElement} */ (who.querySelector('button.name'));
-    const { emojiButton, input } = this.buildOtherFields(speaker.emoji, speaker.name, 'name-input');
+    const { emojiButton, photoButton, input } = this.buildOtherFields(speaker.emoji, speaker.name, 'name-input', speaker.photo);
+    const icons = Object.assign(document.createElement('span'), { className: 'edit-icons' });
+    icons.append(emojiButton, photoButton);
     pick.hidden = true;
     nameButton.hidden = true;
-    pick.before(emojiButton);
+    pick.before(icons);
     nameButton.after(input);
     who.classList.add('editing');
     // 지금 이름이 프리셋이나 어느 멤버의 리스너 이름이면 골라서 채운 것으로 보아, 다른 것을 고르면 이름도 바꾼다
     const picked = this.getPresets().some((p) => p.name === speaker.name) || this.getMembers().some((m) => m.fans?.includes(speaker.name));
     const preset = picked ? speaker.name : undefined;
-    this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, emojiButton, input, box: null, preset };
+    this.otherEdit = { row, inMenu: false, emoji: speaker.emoji, photo: speaker.photo ?? '', emojiButton, photoButton, input, box: null, preset };
     input.focus();
     input.select();
     this.showOtherHint();
@@ -902,7 +981,7 @@ export class DialogueEditor {
 
   showOtherHint() {
     const inMenu = !!this.otherEdit?.inMenu;
-    this.showHint([inMenu ? '기타 화자 · 이 줄만' : '기타 화자 고치기', ['Enter', '정하기'], ['Tab', '이모지 ↔ 이름'], ['Esc', inMenu ? '목록으로' : '그만두기']]);
+    this.showHint([inMenu ? '기타 화자 · 이 줄만' : '기타 화자 고치기', ['Enter', '정하기'], ['Ctrl+V', '사진 붙여넣기'], ['Tab', '칸 이동'], ['Esc', inMenu ? '목록으로' : '그만두기']]);
   }
 
   /** 기타 화자 칸을 닫는다 (정하지 않는다) */
@@ -915,7 +994,7 @@ export class DialogueEditor {
       ed.box?.remove();
       return;
     }
-    ed.emojiButton.remove();
+    ed.emojiButton.parentElement?.remove(); // 이모지·사진 버튼을 묶은 .edit-icons
     ed.input.remove();
     const who = ed.row.querySelector('.who');
     who?.classList.remove('editing');
@@ -934,8 +1013,14 @@ export class DialogueEditor {
       ed.input.focus();
       return;
     }
+    // 사진을 처리하는 중에 정하면 사진이 빠지므로 기다린다. 칸 밖을 눌렀으면 칸을 둔 채 처리가 끝난 뒤 정한다
+    if (ed.loading) {
+      if (refocus) this.showHint('사진을 처리하는 중입니다. 잠시 뒤에 다시 정해 주세요', true);
+      else ed.commitAfterLoad = true;
+      return;
+    }
     /** @type {Speaker} */
-    const speaker = { id: '', emoji: ed.emoji || OTHER_EMOJI, name, other: true };
+    const speaker = { id: '', emoji: ed.emoji || OTHER_EMOJI, name, other: true, ...(ed.photo && { photo: ed.photo }) };
     const changed = !ed.row.speaker || !sameSpeaker(ed.row.speaker, speaker);
     this.endOtherEdit();
     if (changed) {
@@ -966,7 +1051,13 @@ export class DialogueEditor {
         focusText(ed.row, true);
       }
     } else if (e.key === 'Tab') {
-      (target === ed.input ? ed.emojiButton : ed.input).focus();
+      const order = [ed.emojiButton, ed.photoButton, ed.input];
+      const i = order.indexOf(/** @type {any} */ (target));
+      order[i < 0 ? 2 : (i + (e.shiftKey ? 2 : 1)) % 3].focus();
+    } else if (e.key === 'Enter' && target === ed.photoButton && !(e.ctrlKey || e.metaKey)) {
+      this.openPhotoFile();
+    } else if (e.key === ' ' && target === ed.photoButton) {
+      this.openPhotoFile();
     } else if (e.key === 'Enter' && target === ed.emojiButton && !(e.ctrlKey || e.metaKey)) {
       this.openEmojiPicker();
     } else if (e.key === ' ' && target === ed.emojiButton) {
@@ -1063,17 +1154,75 @@ export class DialogueEditor {
     this.setOtherEmoji(item.emoji);
   }
 
-  /** 기타 화자 칸의 이모지를 바꾸고 이름 칸으로 간다 @param {string} emoji */
+  /** 기타 화자에게 쓸 사진 파일을 고르는 창을 연다 */
+  openPhotoFile() {
+    if (!this.otherEdit) return;
+    this.emojiPicker.close();
+    this.fileTarget = this.otherEdit;
+    this.fileInput.value = ''; // 같은 파일을 다시 골라도 change가 나게
+    this.fileInput.click();
+  }
+
+  /**
+   * 이미지를 정사각형 JPEG로 줄여 기타 화자 칸의 사진으로 둔다. 처리하는 사이에 칸이 닫혔거나
+   * 다른 사진·이모지를 골랐으면 버린다
+   * @param {Blob} file
+   */
+  async useOtherPhoto(file) {
+    const ed = this.otherEdit;
+    if (!ed) return;
+    const token = {};
+    ed.loading = token;
+    ed.commitAfterLoad = false;
+    const stale = () => this.otherEdit !== ed || ed.loading !== token;
+    let key;
+    try {
+      const blob = await squareJpeg(file);
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+      key = LOCAL_PHOTO + Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+      if (stale()) return;
+      if (!this.customPhotos.has(key)) {
+        const bitmap = await createImageBitmap(blob);
+        if (stale() || this.customPhotos.has(key)) bitmap.close();
+        else this.customPhotos.set(key, { blob, bitmap });
+        if (stale()) return;
+      }
+    } catch (e) {
+      error('기타 화자 사진을 열지 못했다', e);
+      if (stale()) return;
+      ed.loading = null;
+      ed.commitAfterLoad = false;
+      this.showHint('이미지를 열지 못했습니다', true);
+      return;
+    }
+    ed.loading = null;
+    ed.photo = key;
+    ed.emojiButton.replaceChildren(this.glyphOf({ id: '', emoji: ed.emoji, name: '', photo: key }));
+    if (ed.commitAfterLoad) {
+      this.commitOther(false);
+      return;
+    }
+    this.showOtherHint();
+    this.focusOtherName();
+  }
+
+  /** 기타 화자 칸의 이모지를 바꾸고(고른 사진은 뺀다) 이름 칸으로 간다 @param {string} emoji */
   setOtherEmoji(emoji) {
     const ed = this.otherEdit;
     if (!ed || !emoji) return;
     ed.emoji = emoji;
+    ed.photo = '';
+    ed.loading = null; // 처리 중인 사진은 버린다
     ed.emojiButton.replaceChildren(emojiGlyph(emoji));
     this.focusOtherName();
   }
 
   apply() {
     if (this.stage !== 'lines') return;
+    if (this.otherEdit?.loading) {
+      this.showHint('사진을 처리하는 중입니다. 잠시 뒤에 다시 넣어 주세요', true);
+      return;
+    }
     /** @type {Line[]} */
     const lines = [];
     for (const row of this.allRows()) {
@@ -1090,27 +1239,44 @@ export class DialogueEditor {
     else this.finishApply();
   }
 
-  /** 단계 수 (프로필 사진을 쓰면 사진 올리기까지 3단계) */
+  /** 단계 수 (프로필 사진을 쓰거나 줄에 고른 사진이 있으면 사진 올리기까지 3단계) */
   stepCount() {
-    return this.photos() ? 3 : 2;
+    return this.photos() || this.allRows().some((r) => r.speaker?.photo?.startsWith(LOCAL_PHOTO)) ? 3 : 2;
   }
 
-  /** 넣을 줄 가운데 사진을 올려야 하는 멤버 (같은 글에 있거나 이미 올린 멤버는 빼고, 처음 나온 줄 순서로) @returns {Line[]} */
+  /** 대사 쓰기 중에 화자가 바뀌면 단계 표시를 맞춘다 */
+  updateStep() {
+    if (this.stage === 'lines') this.step.textContent = `2/${this.stepCount()} 대사 쓰기`;
+  }
+
+  /**
+   * 줄의 사진을 올릴 때 쓰는 키: 멤버는 아이디, 기타 화자는 고른 사진의 키. 올릴 것이 없으면 ''
+   * @param {Line} l
+   */
+  uploadKey(l) {
+    if (l.other) return l.photo?.startsWith(LOCAL_PHOTO) ? l.photo : '';
+    return this.photoOf(l.id) && !this.reuse?.has(l.id) ? l.id : '';
+  }
+
+  /** 넣을 줄 가운데 사진을 올려야 하는 줄 (사진마다 하나. 같은 글에 있거나 이미 올린 사진은 빼고, 처음 나온 줄 순서로) @returns {Line[]} */
   photosToUpload() {
     const seen = new Set();
     return this.pendingLines.filter((l) => {
-      if (!this.photoOf(l.id) || seen.has(l.id) || this.reuse?.has(l.id) || this.uploaded.has(l.id)) return false;
-      seen.add(l.id);
+      const key = this.uploadKey(l);
+      if (!key || seen.has(key) || this.uploaded.has(key)) return false;
+      seen.add(key);
       return true;
     });
   }
 
-  /** 넣을 줄에 사진 주소를 붙여 본문에 넣고 닫는다. 사진이 없거나 올리지 못한 멤버는 이모지로 둔다 */
+  /** 넣을 줄에 사진 주소를 붙여 본문에 넣고 닫는다. 사진이 없거나 올리지 못한 화자는 이모지로 둔다 */
   finishApply() {
-    const lines = this.pendingLines.map((l) => ({
-      ...l,
-      photo: this.photoOf(l.id) ? this.reuse?.get(l.id) || this.uploaded.get(l.id) || '' : '',
-    }));
+    const photoUrl = (l) => {
+      // 고른 사진의 키(local:)는 본문에 넣지 않는다. 이미 주소인 사진은 그대로 넣는다
+      if (l.other) return l.photo?.startsWith(LOCAL_PHOTO) ? (this.uploaded.get(l.photo) ?? '') : (l.photo ?? '');
+      return this.photoOf(l.id) ? this.reuse?.get(l.id) || this.uploaded.get(l.id) || '' : '';
+    };
+    const lines = this.pendingLines.map((l) => ({ ...l, photo: photoUrl(l) }));
     this.close();
     this.onApply(lines);
   }
@@ -1128,10 +1294,10 @@ export class DialogueEditor {
         const item = document.createElement('div');
         item.className = 'upload';
         item.setAttribute('role', 'listitem');
-        item.dataset.id = l.id;
+        item.dataset.key = this.uploadKey(l);
         const glyph = Object.assign(document.createElement('span'), { className: 'glyph' });
-        glyph.append(photoGlyph(this.photoOf(l.id), l.emoji));
-        const name = Object.assign(document.createElement('span'), { className: 'label', textContent: this.defaultName(l) || l.name });
+        glyph.append(l.other ? this.customGlyph(l.photo, l.emoji) : photoGlyph(this.photoOf(l.id), l.emoji));
+        const name = Object.assign(document.createElement('span'), { className: 'label', textContent: (!l.other && this.defaultName(l)) || l.name });
         const status = Object.assign(document.createElement('span'), { className: 'status' });
         item.append(glyph, name, status);
         return item;
@@ -1142,19 +1308,19 @@ export class DialogueEditor {
     this.runUploads();
   }
 
-  /** 3단계의 멤버마다 상태 @param {HTMLElement} item @param {'wait' | 'fetch' | 'upload' | 'done' | 'fail'} state @param {string} [why] */
+  /** 3단계의 사진마다 상태 @param {HTMLElement} item @param {'wait' | 'fetch' | 'upload' | 'done' | 'fail'} state @param {string} [why] */
   setUploadState(item, state, why = '') {
     item.dataset.state = state;
     const text = { wait: '기다리는 중', fetch: '사진 받는 중…', upload: '올리는 중…', done: '완료 ✓', fail: `실패: ${why}` }[state];
     /** @type {HTMLElement} */ (item.querySelector('.status')).textContent = text;
   }
 
-  /** 아직 올리지 못한 멤버의 사진을 모두 동시에 받아 올린다. 다 올리면 넣는다 */
+  /** 아직 올리지 못한 사진을 모두 동시에 올린다 (멤버 사진은 먼저 받는다). 다 올리면 넣는다 */
   async runUploads() {
     if (this.stage !== 'upload' || this.uploadCtrl) return;
     const ctrl = new AbortController();
     this.uploadCtrl = ctrl;
-    const items = /** @type {HTMLElement[]} */ (Array.from(this.uploads.children)).filter((item) => !this.uploaded.has(item.dataset.id));
+    const items = /** @type {HTMLElement[]} */ (Array.from(this.uploads.children)).filter((item) => !this.uploaded.has(item.dataset.key));
     items.forEach((item) => this.setUploadState(item, 'wait'));
     this.nextButton.textContent = '올리는 중…';
     this.nextButton.disabled = true;
@@ -1162,16 +1328,18 @@ export class DialogueEditor {
     this.resetHint();
     const results = await Promise.all(
       items.map(async (item) => {
-        const id = /** @type {string} */ (item.dataset.id);
+        const key = /** @type {string} */ (item.dataset.key);
+        const local = key.startsWith(LOCAL_PHOTO);
         try {
-          this.setUploadState(item, 'fetch');
-          const blob = await loadPhoto(this.photoOf(id));
+          // 고른 사진은 이미 갖고 있어 받지 않는다
+          if (!local) this.setUploadState(item, 'fetch');
+          const blob = local ? this.customPhotos.get(key)?.blob : await loadPhoto(this.photoOf(key));
           if (ctrl.signal.aborted) return false;
           if (!blob) throw new Error('사진을 받지 못했습니다');
           this.setUploadState(item, 'upload');
-          const [res] = await client.upload([new File([blob], `${id}.jpg`, { type: 'image/jpeg' })], { signal: ctrl.signal });
+          const [res] = await client.upload([new File([blob], local ? 'photo.jpg' : `${key}.jpg`, { type: 'image/jpeg' })], { signal: ctrl.signal });
           if (ctrl.signal.aborted) return false;
-          this.uploaded.set(id, res.link);
+          this.uploaded.set(key, res.link);
           this.setUploadState(item, 'done');
           return true;
         } catch (e) {
@@ -1404,7 +1572,7 @@ export class DialogueEditor {
     } else if (this.stage === 'upload') {
       this.showHint(
         this.uploadCtrl
-          ? ['같은 글에 없는 멤버 사진을 올리는 중입니다', ['Esc', '멈추고 대사 고치기']]
+          ? ['같은 글에 없는 사진을 올리는 중입니다', ['Esc', '멈추고 대사 고치기']]
           : ['올리지 못한 사진이 있습니다', ['Ctrl+Enter', '다시 시도'], ['Esc', '대사 고치기']],
         !this.uploadCtrl,
       );
@@ -1441,14 +1609,18 @@ export class DialogueEditor {
   snapshot() {
     return JSON.stringify([
       this.members.map((m) => [m.id, m.emoji, m.name]),
-      this.allRows().map((r) => [r.speaker?.id, r.speaker?.emoji, r.speaker?.name, !!r.speaker?.other, r.label, textOf(r).value]),
+      this.allRows().map((r) => [r.speaker?.id, r.speaker?.emoji, r.speaker?.name, !!r.speaker?.other, r.speaker?.photo ?? '', r.label, textOf(r).value]),
     ]);
   }
 }
 
-/** 같은 화자인지. 기타 화자와 멤버는 다르고, 둘 다 아이디가 있으면 아이디로, 아니면 이모지·이름으로 본다 @param {Speaker} a @param {Speaker} b */
+/** 비교할 사진. 이미지 주소의 조회 키(expires·key)는 같은 사진이라도 다를 수 있어 뺀다 @param {Speaker} s */
+const photoPath = (s) => (s.photo ?? '').split('?')[0];
+
+/** 같은 화자인지. 기타 화자와 멤버는 다르고, 둘 다 아이디가 있으면 아이디로, 아니면 이모지·이름(기타 화자는 사진도)으로 본다 @param {Speaker} a @param {Speaker} b */
 const sameSpeaker = (a, b) =>
-  !!a.other === !!b.other && (a.id && b.id ? a.id === b.id : a.emoji === b.emoji && a.name === b.name);
+  !!a.other === !!b.other &&
+  (a.id && b.id ? a.id === b.id : a.emoji === b.emoji && a.name === b.name && (!a.other || photoPath(a) === photoPath(b)));
 
 /** row와 그 위 줄 가운데 가장 가까운 멤버 줄의 멤버 (기타 화자 줄은 건너뛴다). 없으면 null @param {RowEl | null} row */
 function memberAbove(row) {

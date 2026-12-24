@@ -224,6 +224,30 @@ describe('readPhotos', () => {
   });
 });
 
+describe('기타 화자 사진', () => {
+  const url = 'https://ac.namu.la/a.png?expires=1&key=x';
+
+  it('넣은 사진을 다시 읽으면 photo가 남는다', () => {
+    const lines = [line({ other: true, emoji: '🧑‍💼', name: '매니저', photo: url }), line({ other: true, name: '리스너', photo: '//ac.namu.la/b.png' })];
+    expect(parseDialogue(mount(lines)).map((l) => l.photo)).toEqual([url, '//ac.namu.la/b.png']);
+  });
+
+  it('멤버 줄은 photo를 담지 않는다', () => {
+    const [parsed] = parseDialogue(mount([line({ id: 'usada-pekora', photo: url })]));
+    expect(parsed).not.toHaveProperty('photo');
+  });
+
+  it('blob: 주소는 담지 않는다', () => {
+    const [parsed] = parseDialogue(mount([line({ other: true, photo: 'blob:https://arca.live/x' })]));
+    expect(parsed).not.toHaveProperty('photo');
+  });
+
+  it('readPhotos는 기타 화자 사진을 섞지 않는다', () => {
+    mount([line({ other: true, name: '매니저', photo: url }), line({ id: 'usada-pekora', photo: 'https://ac.namu.la/1.png' })]);
+    expect(Object.fromEntries(readPhotos(root))).toEqual({ 'usada-pekora': 'https://ac.namu.la/1.png' });
+  });
+});
+
 describe('photoCell', () => {
   it('주소를 이스케이프한다', () => {
     expect(photoCell('https://a/"onerror="x')).toContain('src="https://a/&quot;onerror=&quot;x"');

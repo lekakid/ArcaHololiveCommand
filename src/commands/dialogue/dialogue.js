@@ -12,6 +12,7 @@
  * 멤버 칸에는 이모지 대신 프로필 사진(아카라이브에 올린 이미지, <img>)을 둘 수 있다. 사이트가 저장할 때 이미지의 alt를 지우므로,
  * alt가 없는 이미지를 프로필 사진으로 본다(글 보기에서 복사한 twemoji 이미지는 alt가 이모지다).
  * 이미지 주소는 경로 + 조회 키(expires·key)이고 키는 페이지를 열 때마다 서버가 새로 붙이므로, 본문에 있는 주소만 다시 쓴다(readPhotos).
+ * 기타 화자의 멤버 칸에도 사용자가 고른 사진을 둘 수 있다. 다시 고칠 때는 본문에 있는 주소를 그 줄의 사진으로 읽는다.
  * 아이디 말고 내용(이름·대사)은 숨긴 데이터에 따로 담지 않고 보이는 글자에서 다시 읽는다.
  * 사용자가 에디터에서 대사를 직접 고쳐도 다시 편집할 때 어긋나지 않게 하기 위해서다.
  */
@@ -53,7 +54,8 @@ const STYLE = {
  * @property {string} emoji  멤버 이모지
  * @property {string} name   보일 이름
  * @property {string} text   대사 (줄바꿈은 \n)
- * @property {string} [photo] 멤버 칸에 넣을 프로필 사진 주소 (본문에 이미 올린 아카라이브 이미지). 없으면 이모지
+ * @property {string} [photo] 멤버 칸에 넣을 사진 주소 (본문에 이미 올린 아카라이브 이미지). 없으면 이모지.
+ *   읽은 줄에서는 기타 화자 줄에만 담는다 (멤버 사진은 readPhotos로 읽는다)
  */
 
 const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
@@ -123,6 +125,9 @@ export const photoCell = (src) => `<td style="${STYLE.photoCell}"><img src="${es
 const photoOfCell = (cell) =>
   /** @type {HTMLImageElement | null} */ (Array.from(cell.querySelectorAll('img')).find((img) => !img.alt) ?? null);
 
+/** 본문에 다시 쓸 수 있는 이미지 주소인지. 에디터가 올리는 중인 이미지(blob:)나 data:는 아니다 @param {string} src */
+const isImageUrl = (src) => /^(?:https?:)?\/\//.test(src);
+
 /**
  * 본문의 대화문에 이미 올린 프로필 사진. 멤버 아이디 → 이미지 주소 (먼저 나온 것)
  * @param {Element} root 에디터 본문
@@ -138,8 +143,8 @@ export function readPhotos(root) {
       const src = img?.getAttribute('src');
       const name = body.querySelector('span');
       const id = name ? decodeId(readText(name)) : '';
-      // 에디터가 올리는 중인 이미지(blob:) 등 주소가 아닌 것은 건너뛴다
-      if (id && src && !photos.has(id) && /^(?:https?:)?\/\//.test(src)) photos.set(id, src);
+      // 주소가 아닌 것은 건너뛴다. 기타 화자 줄은 아이디가 없어 여기 들어오지 않는다
+      if (id && src && !photos.has(id) && isImageUrl(src)) photos.set(id, src);
     }
   }
   return photos;
@@ -193,12 +198,14 @@ export function parseDialogue(table) {
     const bubble = spans.find((s) => s !== name && s.style.backgroundColor) ?? spans.find((s) => s !== name && !s.contains(name));
     const rawName = name ? readText(name) : '';
     const other = isOther(rawName);
+    const src = other ? (photoOfCell(emojiCell)?.getAttribute('src') ?? '') : '';
     return {
       id: other ? '' : decodeId(rawName),
       ...(other && { other: true }),
       emoji: readEmoji(emojiCell),
       name: clean(rawName),
       text: bubble ? clean(readText(bubble)) : '',
+      ...(isImageUrl(src) && { photo: src }),
     };
   });
 }

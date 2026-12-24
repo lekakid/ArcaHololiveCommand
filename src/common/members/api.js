@@ -12,7 +12,7 @@
 
 export { loadMembers, refreshMembers, filterGraduated, twitterUrl, youtubeUrl } from './data.js';
 export { buildIndex, search, groupItems } from './search.js';
-export { loadPhoto } from './photo.js';
+export { loadPhoto, squareJpeg } from './photo.js';
 export { photoGlyph } from './photo-glyph.js';
 export { createMemberPicker } from './picker.js';
 export { memberCandidate, memberGroups } from './candidates.js';

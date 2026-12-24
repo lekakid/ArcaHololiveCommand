@@ -382,11 +382,16 @@ button.chip:focus-visible {
   vertical-align: -0.125em;
 }
 
-.photo canvas {
+.photo canvas,
+.photo img {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 50%;
+}
+
+.photo img {
+  object-fit: cover;
 }
 
 .who .name {
@@ -632,6 +637,69 @@ button.chip:focus-visible {
 
 .who .other-emoji {
   font-size: 22px;
+}
+
+.other-emoji .photo {
+  width: 24px;
+  height: 24px;
+}
+
+/* 기타 화자의 사진 고르기 버튼 */
+.other-photo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 1px dashed var(--acc-border);
+  border-radius: 6px;
+  background: none;
+  color: var(--acc-sub);
+}
+
+.other-photo svg {
+  width: 18px;
+  height: 18px;
+}
+
+.other-photo:hover,
+.other-photo:focus-visible {
+  border-color: var(--acc-active);
+  background: var(--acc-hover);
+  color: var(--acc-active);
+  outline: none;
+}
+
+/* 줄에서 고칠 때는 좁은 멤버 필드 안에 이모지·사진 버튼을 나란히 둔다. `.who button`보다 우선하게 적는다 */
+.edit-icons {
+  display: flex;
+  gap: 3px;
+}
+
+.who .edit-icons button {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+}
+
+.who .edit-icons .other-emoji {
+  border: 1px dashed var(--acc-active);
+}
+
+.who .edit-icons .other-emoji:focus {
+  border-style: solid;
+}
+
+.who .edit-icons .other-photo {
+  border: 1px dashed var(--acc-border);
+}
+
+.who .edit-icons .other-photo:hover,
+.who .edit-icons .other-photo:focus-visible {
+  border-color: var(--acc-active);
 }
 
 .other-form {
