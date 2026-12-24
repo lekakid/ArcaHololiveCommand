@@ -26,9 +26,8 @@ const MEMBER_CSS = `${SLOT_GLYPH_CSS}
  * 선택 (본문에 대화문이 이미 있을 때만): 새로 만들지, 있는 대화문 중 하나를 고칠지 고른다 (choose()).
  *   ↑↓·Tab으로 옮기고 Enter로 고른다. 숫자 키 1~9는 그 번째를 바로 고른다.
  * 대사 쓰기: 줄마다 [화자 | 대사]. 새 대화문은 화자가 없는 한 줄로 시작하고 멤버 피커가 바로 뜬다 (Esc로 닫으면 화자 없이 대사를 먼저 쓸 수 있다).
- * - `이 대화의 화자`(this.members): 멤버와 기타 화자를 더한 순서대로 담는다. 새 줄의 화자와 Shift+←→가 이 순서로 돈다. 다시 고칠 때는 대화문에 나온 순서다.
- * - Shift+← / →: 그 줄의 화자를 이전 / 다음으로 바꾼다. ←→만 누르면 평소처럼 대사 필드의 커서가 움직인다
- * - Tab / Shift+Tab: 다음 / 이전 줄의 대사 필드로 (처음·마지막 줄에서는 그대로)
+ * - `이 대화의 화자`(this.members): 멤버와 기타 화자를 더한 순서대로 담는다. 새 줄의 화자와 Tab이 이 순서로 돈다. 다시 고칠 때는 대화문에 나온 순서다.
+ * - Tab / Shift+Tab: 그 줄의 화자를 다음 / 이전으로 바꾼다 (줄은 ↑↓로 옮긴다)
  * - F3 (화자 칸의 이모지를 누른 것과 같다): 화자 목록. `이 대화의 화자`가 비었으면 멤버 피커
  *     - 목록: 1~9로 바로 고르고, `+` 멤버 추가, `0` 기타 화자 추가. 안 쓴 화자는 ✕·Delete로 뺀다
  *     - 멤버 피커: Enter·클릭은 고르고 닫는다. Shift+Enter·Shift+클릭은 목록에 더하기만 하고 계속 고른다
@@ -736,7 +735,7 @@ export class DialogueEditor {
     who.classList.toggle('none', !speaker);
     row.querySelector('.glyph').replaceChildren(speaker ? this.glyphOf(speaker) : '＋');
     const pick = /** @type {HTMLElement} */ (row.querySelector('button.pick'));
-    pick.title = '이 줄의 화자 고르기 (F3) · 대사 칸에서 Shift+← / →로도 바꾼다';
+    pick.title = '이 줄의 화자 고르기 (F3) · 대사 칸에서 Tab / Shift+Tab으로도 바꾼다';
     pick.setAttribute('aria-label', '이 줄의 화자 고르기');
     const name = /** @type {HTMLElement} */ (row.querySelector('button.name'));
     name.textContent = speaker ? displayName(row) : NO_SPEAKER;
@@ -1211,26 +1210,19 @@ export class DialogueEditor {
         if (shift) return false; // 대사 안의 줄바꿈
         this.addRowAfter(row, true);
         return true;
-      case 'Tab': {
-        // 다음·이전 줄로 옮긴다. 처음·마지막 줄에서는 대화상자 밖으로 나가지 않게 그 자리에 둔다
-        const to = /** @type {RowEl | null} */ (shift ? row.previousElementSibling : row.nextElementSibling);
-        if (to) focusText(to, true);
+      case 'Tab':
+        // 포커스는 옮기지 않고 그 줄의 화자를 다음·이전으로 바꾼다
+        this.cycleSpeaker(row, shift);
         return true;
-      }
       default:
         return false;
     }
   }
 
-  /** 대사 필드의 ↑↓·Shift+←→·Backspace. 처리했으면 true @param {KeyboardEvent} e @param {HTMLTextAreaElement} ta */
+  /** 대사 필드의 ↑↓·Backspace. 처리했으면 true @param {KeyboardEvent} e @param {HTMLTextAreaElement} ta */
   handleTextNav(e, ta) {
     if (e.isComposing || e.keyCode === 229) return false;
     const row = /** @type {RowEl} */ (ta.closest('.row'));
-    // Shift+←→는 텍스트를 선택하지 않고 그 줄의 화자를 바꾼다
-    if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      this.cycleSpeaker(row, e.key === 'ArrowLeft');
-      return true;
-    }
     if (e.shiftKey || ta.selectionStart !== ta.selectionEnd) return false;
     const caret = ta.selectionStart;
     if (e.key === 'ArrowUp' && !ta.value.slice(0, caret).includes('\n')) {
@@ -1317,14 +1309,14 @@ export class DialogueEditor {
       {
         label: '화자',
         items: [
-          ...(this.members.length > 1 ? [/** @type {HintItem} */ (['Shift+←→', '화자 바꾸기'])] : []),
+          ...(this.members.length > 1 ? [/** @type {HintItem} */ (['Tab', '화자 바꾸기'])] : []),
           ['F3', '화자 고르기·추가'],
           ...(row?.speaker ? [/** @type {HintItem} */ (['F2', row.speaker.other ? '기타 화자 고치기' : '이름 고치기'])] : []),
         ],
       },
       {
         label: '대사',
-        items: [['Tab', '줄 이동'], ['Enter', '새 줄'], ['Shift+Enter', '줄바꿈'], ['Ctrl+Enter', this.nextButton.textContent]],
+        items: [['↑↓', '줄 이동'], ['Enter', '새 줄'], ['Shift+Enter', '줄바꿈'], ['Ctrl+Enter', this.nextButton.textContent]],
       },
     ]);
   }

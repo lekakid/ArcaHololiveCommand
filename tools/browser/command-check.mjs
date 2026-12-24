@@ -486,9 +486,9 @@ await withBrowser(async (browser) => {
     const r2 = await untilRows((r) => r.length === 2);
     await twoFrames(page);
     check('화자가 하나면 새 줄도 같은 화자 (창은 열지 않는다)', r2.length === 2 && r2[1].name === r2[0].name && !(await members()) && !(await menu()), rowNames(r2));
-    await press('ArrowRight', 'Shift');
+    await press('Tab');
     const noCycle = await untilEditor((e) => e.hint.includes('바꿀 화자가 없습니다'));
-    check('바꿀 화자가 없으면 Shift+→에 안내', noCycle.hint.includes('바꿀 화자가 없습니다'), noCycle.hint);
+    check('바꿀 화자가 없으면 Tab에 안내', noCycle.hint.includes('바꿀 화자가 없습니다'), noCycle.hint);
 
     await press('F3');
     const mn = await untilMenu((m) => m?.title === '이 대화의 화자');
@@ -555,9 +555,10 @@ await withBrowser(async (browser) => {
 
     await press('Enter');
     await untilRows((r) => r.length === 3);
-    await press('ArrowLeft', 'Shift');
+    const third = (await dialogueRows())[2].name;
+    await press('Tab', 'Shift');
     const r8 = await untilRows((r) => r[2]?.name === fan);
-    check('Shift+← → 기타 화자', r8[2]?.other && r8[2].name === fan, r8[2]?.name);
+    check('Shift+Tab → 이전 화자 (기타 화자)', r8[2]?.other && r8[2].name === fan, r8[2]?.name);
 
     /** n번째(0부터) 줄의 대사 칸에 포커스가 올 때까지 */
     const untilRowFocus = (n) =>
@@ -569,6 +570,16 @@ await withBrowser(async (browser) => {
           }),
         (i) => i === n,
       );
+    await press('Tab');
+    const cycled = await untilRows((r) => r[2]?.name === third);
+    const stay = await untilRowFocus(2);
+    check('Tab → 다음 화자, 포커스는 같은 줄', third !== fan && cycled[2]?.name === third && stay === 2, `${cycled[2]?.name} ${stay}`);
+    await press('Tab', 'Shift');
+    await untilRows((r) => r[2]?.name === fan);
+    await press('ArrowLeft', 'Shift');
+    await twoFrames(page);
+    const kept = (await dialogueRows())[2].name;
+    check('Shift+←는 화자를 바꾸지 않는다', kept === fan, kept);
     await press('ArrowUp');
     await untilRowFocus(1);
     await press('F2');

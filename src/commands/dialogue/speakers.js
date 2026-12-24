@@ -1,6 +1,6 @@
 /**
  * 대화문 에디터의 화자 계산 (DOM·client를 쓰지 않는다).
- * `이 대화의 화자`(cast)는 멤버와 기타 화자를 더한 순서대로 담은 목록이고, 새 줄·Shift+←→의 순환 순서다.
+ * `이 대화의 화자`(cast)는 멤버와 기타 화자를 더한 순서대로 담은 목록이고, 새 줄·Tab의 순환 순서다.
  *
  * @typedef {{ id: string, emoji: string, name: string, other?: boolean, photo?: string }} Speaker  id는 멤버 아이디 (모르면 ''), name은 멤버 이름, other는 기타 화자인지.
  *   photo는 기타 화자의 사진: 이번에 고른 사진의 키(`local:<JPEG의 SHA-256>`) 또는 본문에 이미 있는 이미지 주소
