@@ -1,7 +1,7 @@
 import css from './style.css?inline';
 import { THEME_CSS, KEY_HINT_CSS, renderKeyHint, stopKeyLeaks } from 'arca-command-client';
 import { client } from '../../client.js';
-import { createKeyRouter } from '../../platform/ime-keys.js';
+import { createKeyRouter, swallowImeEcho } from '../../platform/ime-keys.js';
 import { twemoji } from '../twemoji.js';
 
 /**
@@ -16,8 +16,11 @@ import { twemoji } from '../twemoji.js';
  *   emoji는 glyph의 첫 이모지다. null이면 glyph를 그린다
  * @property {(item: any) => string} [detail]     inline 줄의 이름 뒤에 흐리게 붙일 글자 (예: @계정)
  * @property {number} [columns]     full 모드 그리드의 열 수 (기본 8)
- * @property {(path: EventTarget[]) => boolean} [keepOpen]  피커 밖을 눌러도 닫지 않을 곳인지 (누른 곳의 composedPath).
- *   피커를 띄운 쪽의 화면을 누르면서 피커는 그대로 둘 때 쓴다 (예: 대화문 에디터의 멤버 칩)
+ * @property {PickerSlots} [slots]  full 모드에서 검색창·목록 둘레에 끼울 요소. 안에 누르거나 칠 것(tabindex가 -1이 아닌 input·button)이 있으면
+ *   Tab / Shift+Tab은 후보 대신 검색창과 그것들 사이를 문서 순서로 돌고(후보는 방향키로 옮긴다), 버튼·체크박스는 Enter·Space로 누른다
+ * @property {string} [styles]  Shadow DOM에 덧붙일 CSS (slots의 요소용)
+ * @property {(state: { item: any, result: PickerResult | null }) => import('arca-command-client').KeyHint | null} [hint]
+ *   full 모드 상태 표시줄의 안내. item·result는 강조한 후보(없으면 null). null을 돌려주면 기본 안내를 보인다
  * @property {PickerToggle[]} [toggles]  full 모드 검색창 안 오른쪽 끝에 둘 아이콘 켜기/끄기 버튼 (예: 대화문 에디터의 졸업 멤버 포함)
  *
  * 피커의 켜기/끄기 버튼. 누르거나, 검색창에 명령어 플래그처럼 `-<flag>`를 치고 Enter로 바꾼다.
@@ -38,6 +41,13 @@ import { twemoji } from '../twemoji.js';
  * @property {string} label          접근성 이름·full 모드 상태 표시줄에 보일 전체 이름
  * @property {string} [chip]         inline 줄의 이름 뒤에 붙일 맞은 별명 등
  * @property {[number, number] | null} [hit]  강조할 맞은 글자 [시작, 길이] (chip이 있으면 chip 안, 없으면 name 안)
+ *
+ * @typedef {object} PickerSlots
+ * @property {Node} [title]  맨 위 제목
+ * @property {Node} [lead]   검색창 왼쪽
+ * @property {Node} [trail]  검색창 오른쪽
+ * @property {Node} [top]    검색창과 목록 사이
+ * @property {Node} [bottom] 목록 아래
  *
  * 제목으로 묶은 후보 (full 모드)
  * @typedef {object} PickerGroup
@@ -63,9 +73,11 @@ export class Picker {
   /**
    * @param {PickerOptions} options
    * @param {object} handlers
-   * @param {(item: any) => void} handlers.onPick
+   * @param {(item: any, how: { shift: boolean }) => void} handlers.onPick shift: Shift를 누른 채 골랐는지
    * @param {(reason: 'escape' | 'outside') => void} handlers.onClose
    * @param {(query: string) => void} handlers.onQuery full 모드 검색창 입력
+   * @param {() => void} [handlers.onSubmit] 있으면 강조한 후보가 없을 때의 Enter는 첫 후보를 고르지 않고 이것을 부른다
+   * @param {(e: KeyboardEvent) => boolean} [handlers.onKey] 피커 안의 keydown을 먼저 받는다. 처리했으면 true
    */
   constructor(options, handlers) {
     this.options = { glyph: (item) => item.glyph ?? '', columns: 8, placeholder: '', ...options };
@@ -82,18 +94,27 @@ export class Picker {
     this.active = -1;
     /** 위아래로 이어 움직일 때 지키는 열. 다른 이동을 하면 비운다 @type {number | null} */
     this.wantCol = null;
+    /** 피커 위에 다른 창을 띄운 동안 true: 바깥을 눌러도 닫지 않고 포커스를 되찾지 않는다 */
+    this.suspended = false;
+    /** setNotice로 상태 표시줄에 둔 안내 @type {{ hint: import('arca-command-client').KeyHint, warn: boolean } | null} */
+    this.notice = null;
 
     this.host = document.createElement('div');
     // 아카커맨드가 이 속성이 달린 호스트를 사이트 테마에 맞춰 준다
     this.host.setAttribute(client.hostAttribute, this.options.name);
     const root = this.host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${THEME_CSS}${KEY_HINT_CSS}${css}</style>
+    root.innerHTML = `<style>${THEME_CSS}${KEY_HINT_CSS}${css}${this.options.styles ?? ''}</style>
       <div class="picker" role="dialog">
-        <div class="search-box">
-          <input class="search" type="text" aria-label="검색" autocomplete="off" spellcheck="false">
-          <div class="toggles"></div>
+        <div class="slot slot-title"></div>
+        <div class="search-row">
+          <div class="search-box">
+            <input class="search" type="text" aria-label="검색" autocomplete="off" spellcheck="false">
+            <div class="toggles"></div>
+          </div>
         </div>
+        <div class="slot slot-top"></div>
         <div class="body" role="listbox"></div>
+        <div class="slot slot-bottom"></div>
         <div class="flags" hidden></div>
         <div class="status"></div>
       </div>`;
@@ -102,6 +123,13 @@ export class Picker {
     this.body = root.querySelector('.body');
     this.status = root.querySelector('.status');
     this.searchBox = /** @type {HTMLElement} */ (root.querySelector('.search-box'));
+    this.searchRow = /** @type {HTMLElement} */ (root.querySelector('.search-row'));
+    const { title, lead, trail, top, bottom } = this.options.slots ?? {};
+    if (title) root.querySelector('.slot-title').append(title);
+    if (lead) this.searchRow.prepend(lead);
+    if (trail) this.searchRow.append(trail);
+    if (top) root.querySelector('.slot-top').append(top);
+    if (bottom) root.querySelector('.slot-bottom').append(bottom);
     this.toggleBar = /** @type {HTMLElement} */ (root.querySelector('.toggles'));
     /** 옵션 바: 켜기/끄기 버튼의 `-<flag>` 칩 */
     this.flagBar = /** @type {HTMLElement} */ (root.querySelector('.flags'));
@@ -129,13 +157,13 @@ export class Picker {
     this.host.style.setProperty('--acc-cols', String(this.columns));
 
     // 피커 안(후보·버튼·상태 표시줄·그룹 제목·여백)을 눌러도 에디터·검색창의 포커스가 빠지지 않게 한다.
-    // 막지 않으면 포커스가 페이지로 빠져 글자·Esc·Alt 단축키가 피커에 들어오지 않는다. 검색창을 누른 것만 그대로 둔다(커서 옮기기·선택)
+    // 막지 않으면 포커스가 페이지로 빠져 글자·Esc·Alt 단축키가 피커에 들어오지 않는다. 입력 필드를 누른 것만 그대로 둔다(커서 옮기기·선택·체크)
     this.panel.addEventListener('mousedown', (e) => {
-      if (e.composedPath()[0] !== this.input) e.preventDefault();
+      if (!(e.composedPath()[0] instanceof HTMLInputElement)) e.preventDefault();
     });
     this.body.addEventListener('click', (e) => {
       const cell = e.target.closest('[data-index]');
-      if (cell) this.pick(Number(cell.dataset.index));
+      if (cell) this.pick(Number(cell.dataset.index), { shift: e.shiftKey });
     });
     // 그리드 칸의 이름은 작게 줄여 보이므로 마우스를 올린 칸의 전체 이름을 상태 표시줄에 보인다
     this.body.addEventListener('mousemove', (e) => {
@@ -150,23 +178,33 @@ export class Picker {
       willHandle: (key) => key === 'Tab' || key === 'Enter' || key === 'Escape',
       beforeDeferred: () => this.handlers.onQuery(this.input.value),
     });
-    this.input.addEventListener('input', () => this.handlers.onQuery(this.input.value));
+    this.input.addEventListener('input', () => {
+      this.notice = null;
+      this.handlers.onQuery(this.input.value);
+      this.renderStatus();
+    });
     this.input.addEventListener('compositionend', () => keys.onCompositionEnd());
     // 피커 안의 키 입력이 사이트·다른 확장의 단축키로 새지 않게 window에서 먼저 받는다.
     // 그래서 검색창의 keydown도 검색창이 아니라 여기서 처리한다 (arca-command-client의 stopKeyLeaks 설명 참고)
     this.releaseKeys = stopKeyLeaks(this.host, (e) => {
-      if (e.composedPath()[0] === this.input && !e.ctrlKey && !e.altKey && !e.metaKey) keys.onKeyDown(e);
+      if (swallowImeEcho(e)) return;
+      if (this.handlers.onKey?.(e)) {
+        e.preventDefault();
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.composedPath()[0] === this.input) keys.onKeyDown(e);
+      else this.handleControlKey(e);
     });
 
     this.onDocMouseDown = (e) => {
-      if (!this.mode) return;
-      const path = e.composedPath();
-      if (!path.includes(this.host) && !this.options.keepOpen?.(path)) this.close('outside');
+      if (!this.mode || this.suspended) return;
+      if (!e.composedPath().includes(this.host)) this.close('outside');
     };
     // full 모드에서 에디터(Froala)가 포커스를 되찾아 가면 검색창으로 되돌린다.
     // 사용자가 바깥을 누른 경우는 mousedown에서 먼저 닫히므로 여기까지 오지 않는다
     this.onDocFocusIn = (e) => {
-      if (this.mode === 'full' && !e.composedPath().includes(this.host)) this.focusInput();
+      if (this.mode === 'full' && !this.suspended && !e.composedPath().includes(this.host)) this.focusInput();
     };
   }
 
@@ -251,7 +289,7 @@ export class Picker {
     if (this.mode !== mode) {
       this.mode = mode;
       this.panel.dataset.layout = mode === 'inline' ? 'list' : 'grid';
-      this.searchBox.hidden = mode !== 'full';
+      this.searchRow.hidden = mode !== 'full';
       this.flagBar.hidden = mode !== 'full' || !this.toggles.length;
       this.input.value = query;
       document.addEventListener('mousedown', this.onDocMouseDown, true);
@@ -316,6 +354,8 @@ export class Picker {
   close(reason) {
     if (!this.mode) return;
     this.mode = null;
+    this.suspended = false;
+    this.notice = null;
     this.panel.hidden = true;
     this.results = [];
     this.cells = [];
@@ -339,10 +379,11 @@ export class Picker {
   }
 
   /** 강조할 후보가 있으면 그것을, 없으면 첫 후보를 고른다. 고를 후보가 없으면 false */
-  pick(index = this.active >= 0 ? this.active : 0) {
+  pick(index = this.active >= 0 ? this.active : 0, { shift = false } = {}) {
     const result = this.results[index];
     if (!result) return false;
-    this.handlers.onPick(result.item);
+    this.notice = null;
+    this.handlers.onPick(result.item, { shift });
     return true;
   }
 
@@ -393,6 +434,7 @@ export class Picker {
   /** @param {number} index @param {boolean} [reveal] 강조한 칸이 보이게 스크롤할지 (목록을 리렌더한 뒤 강조만 되살릴 때는 false) */
   setActive(index, reveal = true) {
     this.wantCol = null;
+    this.notice = null;
     this.cells[this.active]?.classList.remove('active');
     this.active = Math.max(-1, Math.min(index, this.results.length - 1));
     const cell = this.cells[this.active];
@@ -416,7 +458,24 @@ export class Picker {
     this.status.replaceChildren(...(picture ? [picture] : emojis.map(twemoji)), ' ', el('b', '', r.label));
   }
 
+  /** 상태 표시줄에 안내를 둔다. 다음에 검색어를 치거나 후보를 옮기거나 고를 때까지 남는다 @param {import('arca-command-client').KeyHint} hint @param {boolean} [warn] */
+  setNotice(hint, warn = false) {
+    this.notice = { hint, warn };
+    this.renderStatus();
+  }
+
   renderStatus() {
+    this.status.classList.toggle('warn', !!this.notice?.warn);
+    if (this.notice) {
+      renderKeyHint(this.status, this.notice.hint);
+      return;
+    }
+    const result = this.results[this.active] ?? null;
+    const custom = this.mode === 'full' && this.typedToggle() < 0 ? this.options.hint?.({ item: result?.item ?? null, result }) : null;
+    if (custom) {
+      renderKeyHint(this.status, custom);
+      return;
+    }
     const toggle = this.typedToggle();
     if (toggle >= 0) {
       const t = this.toggles[toggle];
@@ -444,6 +503,7 @@ export class Picker {
         this.close('escape');
         return true;
       case 'Enter': {
+        this.notice = null;
         // `-g` + Enter: 후보를 고르지 않고 켜기/끄기 버튼을 바꾼 뒤 검색어를 비운다
         const toggle = this.typedToggle();
         if (toggle >= 0) {
@@ -452,14 +512,17 @@ export class Picker {
           this.handlers.onQuery('');
           return true;
         }
-        this.pick();
+        if (this.active < 0 && this.handlers.onSubmit) this.handlers.onSubmit();
+        else this.pick(undefined, { shift });
         return true;
       }
       case 'Tab':
         // 후보가 없어도 Tab이 피커 밖으로 포커스를 옮기지 않게 먹는다
-        this.tab(shift);
+        if (this.controls().length > 1) this.cycleControls(shift);
+        else this.tab(shift);
         return true;
       case 'ArrowDown':
+        if (shift) return false; // 검색창의 글자 선택
         if (this.active < 0) {
           this.setActive(0);
           return true;
@@ -468,10 +531,38 @@ export class Picker {
       case 'ArrowUp':
       case 'ArrowLeft':
       case 'ArrowRight':
-        return this.arrow(key);
+        return !shift && this.arrow(key);
       default:
         return false;
     }
+  }
+
+  /** Tab으로 도는 것: 검색창과 slots에 있는 누르거나 칠 것 (문서 순서) @returns {HTMLElement[]} */
+  controls() {
+    return /** @type {HTMLInputElement[]} */ (Array.from(this.panel.querySelectorAll('input, button'))).filter(
+      (c) => c.tabIndex >= 0 && !c.disabled && c.offsetParent !== null,
+    );
+  }
+
+  /** @param {boolean} back */
+  cycleControls(back) {
+    const list = this.controls();
+    const i = list.indexOf(/** @type {HTMLElement} */ (this.host.shadowRoot.activeElement));
+    list[(i + (back ? list.length - 1 : 1)) % list.length]?.focus();
+  }
+
+  /** 검색창이 아닌 곳(slots의 버튼·체크박스)의 키 @param {KeyboardEvent} e */
+  handleControlKey(e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    const target = e.composedPath()[0];
+    const pressable = target instanceof HTMLButtonElement || (target instanceof HTMLInputElement && target.type === 'checkbox');
+    if (e.key === 'Escape') this.close('escape');
+    else if (e.key === 'Tab') this.cycleControls(e.shiftKey);
+    else if ((e.key === 'Enter' || e.key === ' ') && pressable) {
+      // stopKeyLeaks가 window에서 끊으면 Firefox는 버튼의 기본 동작을 하지 않아 직접 누른다
+      if (!e.repeat) target.click();
+    } else return;
+    e.preventDefault();
   }
 
   /** @param {DOMRect} anchor */
@@ -481,6 +572,7 @@ export class Picker {
     const left = Math.max(margin, Math.min(anchor.left, innerWidth - w - margin));
     let top = anchor.bottom + 4;
     if (top + h > innerHeight - margin && anchor.top - h - 4 >= margin) top = anchor.top - h - 4;
+    top = Math.max(margin, Math.min(top, innerHeight - h - margin));
     this.panel.style.left = `${left}px`;
     this.panel.style.top = `${top}px`;
   }

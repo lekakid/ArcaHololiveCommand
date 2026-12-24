@@ -17,8 +17,8 @@ import { loadPresets } from './dialogue/presets.js';
  * 세부 설정(프로필 사진)은 에디터를 열 때의 값을 닫을 때까지 쓴다. 졸업 멤버는 에디터의 피커 버튼으로 넣는다.
  *
  * 프로필 사진: 본문의 대화문에 그 멤버 사진이 이미 있으면 그 주소를 다시 쓴다(서버가 페이지를 열 때 조회 키를 새로 붙여 둔다).
- * 없으면 에디터의 3단계(사진 올리기)에서 멤버마다 한 장씩 올린 뒤, 사진을 넣은 대화문을 넣는다.
- * 기타 화자에게 고른 사진도 같은 3단계에서 올린다 (세부 설정 `프로필 사진`과 상관없다).
+ * 없으면 에디터의 `사진 올리기` 화면에서 멤버마다 한 장씩 올린 뒤, 사진을 넣은 대화문을 넣는다.
+ * 기타 화자에게 고른 사진도 같은 화면에서 올린다 (세부 설정 `프로필 사진`과 상관없다).
  * @param {AbortSignal} signal
  */
 export default function dialogueCommand(signal) {
@@ -49,7 +49,6 @@ export default function dialogueCommand(signal) {
       getMembers,
       getPresets: () => presets,
       photoOf,
-      photos: () => opts.photos,
       // 고치는 대화문도 함께 읽는다 (에디터가 열린 동안 본문은 바뀌지 않는다)
       existingPhotos: () => (opts.photos && cmd ? readPhotos(cmd.field) : new Map()),
       onApply(lines) {

@@ -5,6 +5,9 @@
 // 테스트용 개발 서버(`pnpm dev:test`)의 스크립트를 설치(`browser:install`)해 두고 쓴다. 테스트 채널은 아카라이브 메인 페이지에서 처음 보이는 채널이다.
 // 사이트에 남는 동작은 하지 않는다 (글·댓글 등록 없음, 쓴 본문은 비운다. withBrowser가 쓰기 요청도 막는다).
 // 브라우저는 닫지 않는다. 닫을지는 턴이 끝날 때 정한다.
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { devPorts, findTestChannel, handleDialogs, ignoreBrokenPipe, openPage, pickBrowser, releasePage, scriptLogPrefix } from './profiles.mjs';
 
 ignoreBrokenPipe();
@@ -277,25 +280,102 @@ await withBrowser(async (browser) => {
     await sleep(800);
     await page.keyboard.press('Enter');
     await sleep(1500);
-    const editor = await hostText(page, 'dialogue-editor');
-    check('본문 /d → 대화문 에디터', !!editor && editor.length > 10, editor?.slice(0, 80));
-    // 멤버 피커의 졸업 멤버 포함 버튼: 검색창에 -g + Enter로 켜면 버튼이 눌리고 검색어는 비워지며 후보가 늘어난다 (졸업 멤버가 있을 때)
-    const dialoguePicker = () =>
+
+    /** 대화문 에디터의 줄 (none: 화자가 없는 줄) */
+    const dialogueRows = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelectorAll('.row'), (row) => ({
+          other: row.querySelector('.who').classList.contains('other'),
+          none: row.querySelector('.who').classList.contains('none'),
+          name: row.querySelector('button.name').textContent,
+        })),
+      );
+    const rowNames = (rows) => rows.map((r) => r.name).join(',');
+    /** 에디터 화면: 제목, 열렸는지, 안내문, 포커스 */
+    const editorState = () =>
       page.evaluate(() => {
-        const p = document.querySelector('[data-arca-command="dialogue-picker"]')?.shadowRoot?.querySelector('.picker');
+        const r = document.querySelector('[data-arca-command="dialogue-editor"]')?.shadowRoot;
+        if (!r) return { open: false };
+        return {
+          open: !r.querySelector('.backdrop').hidden,
+          title: r.querySelector('.title').textContent,
+          hint: r.querySelector('.foot .hint').textContent,
+          focus: r.activeElement?.className ?? '',
+          crop: !r.querySelector('.crop-back').hidden,
+        };
+      });
+    /** 화자 목록. 닫혀 있으면 null */
+    const menu = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot;
+        const m = r.querySelector('.menu');
+        if (m.hidden) return null;
+        const items = Array.from(m.querySelectorAll('.menu-item'));
+        return {
+          title: m.querySelector('.menu-title').textContent,
+          labels: items.map((x) => x.querySelector('.label').textContent),
+          keys: items.map((x) => x.querySelector('.key').textContent).join(''),
+          focus: items.indexOf(r.activeElement),
+        };
+      });
+    /** 피커(멤버: dialogue-picker, 기타 화자: dialogue-emoji-picker). 닫혀 있으면 null */
+    const dpicker = (host) =>
+      page.evaluate((h) => {
+        const root = document.querySelector(`[data-arca-command="${h}"]`)?.shadowRoot;
+        const p = root?.querySelector('.picker');
         if (!p || p.hidden) return null;
         const t = p.querySelector('.toggle');
-        return { items: p.querySelectorAll('[role="option"]').length, pressed: t?.getAttribute('aria-pressed'), text: t?.title ?? '', query: p.querySelector('.search').value, chip: p.querySelector('.flags .flag')?.className ?? '' };
-      });
-    const g0 = await dialoguePicker();
-    await page.keyboard.type('-g');
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    const g1 = await dialoguePicker();
+        const shown = (sel) => {
+          const e = p.querySelector(sel);
+          return !!e && !e.hidden;
+        };
+        return {
+          items: Array.from(p.querySelectorAll('[role="option"]'), (o) => o.textContent.trim()),
+          secs: Array.from(p.querySelectorAll('.sec'), (e) => e.textContent.trim()),
+          pressed: t?.getAttribute('aria-pressed'),
+          chip: p.querySelector('.flags .flag')?.className ?? '',
+          query: p.querySelector('.search').value,
+          status: p.querySelector('.status').textContent,
+          focus: root.activeElement?.className ?? '',
+          strip: p.querySelectorAll('.strip:not([hidden]) .spk').length,
+          addOther: shown('.add-other'),
+          title: p.querySelector('.o-title')?.textContent ?? '',
+          note: shown('.o-note') ? p.querySelector('.o-note').textContent : '',
+          all: shown('.o-all') ? `${p.querySelector('.o-all').textContent}:${p.querySelector('.o-all input').checked}` : '',
+          hasIcon: !!p.querySelector('.o-icon.has'),
+          photo: !!p.querySelector('.o-icon canvas'),
+        };
+      }, host);
+    const members = () => dpicker('dialogue-picker');
+    const other = () => dpicker('dialogue-emoji-picker');
+    const press = async (key, mod, wait = 300) => {
+      if (mod) await page.keyboard.down(mod);
+      await page.keyboard.press(key);
+      if (mod) await page.keyboard.up(mod);
+      await sleep(wait);
+    };
+    const type = async (text, wait = 400) => {
+      await page.keyboard.type(text);
+      await sleep(wait);
+    };
+    const selectAll = () => press('a', 'Control', 100);
+
+    const s0 = await editorState();
+    const m0 = await members();
+    const r0 = await dialogueRows();
+    check(
+      '본문 /d → 화자 없는 한 줄과 멤버 피커',
+      s0.open && s0.title === '대화문 만들기' && r0.length === 1 && r0[0].none && r0[0].name === '화자 고르기' && m0?.items.length > 10 && m0.addOther,
+      `${s0.title} ${JSON.stringify(r0)} ${m0?.items.length}`,
+    );
+    // 멤버 피커의 졸업 멤버 포함 버튼: 검색창에 -g + Enter로 켜면 버튼이 눌리고 검색어는 비워지며 후보가 늘어난다 (졸업 멤버가 있을 때)
+    await type('-g', 100);
+    await press('Enter', null, 400);
+    const g1 = await members();
     check(
       '대화문 피커 -g + Enter → 졸업 멤버 포함',
-      g0?.pressed === 'false' && g0.chip === 'flag' && g1?.pressed === 'true' && g1.chip === 'flag on' && g1.query === '' && g1.items >= g0.items,
-      `${g0?.text} ${g0?.items} → ${g1?.pressed} ${g1?.chip} ${g1?.items}`,
+      m0.pressed === 'false' && m0.chip === 'flag' && g1?.pressed === 'true' && g1.chip === 'flag on' && g1.query === '' && g1.items.length >= m0.items.length,
+      `${m0.items.length} → ${g1?.pressed} ${g1?.chip} ${g1?.items.length}`,
     );
     // 피커의 빈 곳(상태 표시줄)을 눌러도 검색창 포커스가 남아 -g + Enter가 다시 듣는다
     const statusAt = await page.evaluate(() => {
@@ -304,174 +384,184 @@ await withBrowser(async (browser) => {
     });
     await page.mouse.click(statusAt.x, statusAt.y);
     await sleep(300);
-    await page.keyboard.type('-g');
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    const g2 = await dialoguePicker();
+    await type('-g', 100);
+    await press('Enter', null, 400);
+    const g2 = await members();
     check('대화문 피커 빈 곳을 누른 뒤에도 -g + Enter', g2?.pressed === 'false', `${g1?.pressed} → ${g2?.pressed}`);
 
-    // 2단계의 기타 화자: 줄의 화자 목록(F3) → 0(직접 입력)이면 리스너 피커가 바로 뜬다 → 이모지를 넣어 고르고 → 이름 칸에서 이름 + Enter
-    const dialogueRows = () =>
-      page.evaluate(() =>
-        Array.from(document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelectorAll('.row'), (row) => ({
-          other: row.querySelector('.who').classList.contains('other'),
-          name: row.querySelector('button.name').textContent,
-          glyph: row.querySelector('.glyph').innerHTML,
-        })),
-      );
-    const editorQuery = (sel) =>
-      page.evaluate((s) => {
-        const r = document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot;
-        return Array.from(r.querySelectorAll(s), (el) => el.textContent.trim());
-      }, sel);
-    for (const name of ['페코라', '마린']) {
-      await page.keyboard.type(name);
-      await sleep(400);
-      await page.keyboard.press('Enter');
-      await sleep(400);
-    }
-    await page.keyboard.press('Escape'); // 피커 닫기
-    await sleep(300);
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Enter'); // 대사 쓰기로
-    await page.keyboard.up('Control');
-    await sleep(500);
-    await page.keyboard.type('첫 줄');
-    await page.keyboard.press('Enter');
-    await sleep(300);
-    await page.keyboard.press('F3');
-    await sleep(300);
-    const menuTitles = await editorQuery('.menu .menu-title');
-    check('화자 목록: 멤버·기타 구역', menuTitles.join(',') === '멤버,기타', menuTitles.join(','));
-    await page.keyboard.press('0');
-    await sleep(800);
-    const defaultGlyph = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-emoji')?.innerHTML ?? '');
-    const emojiPicker = () =>
-      page.evaluate(() => {
-        const p = document.querySelector('[data-arca-command="dialogue-emoji-picker"]')?.shadowRoot?.querySelector('.picker');
-        return p && !p.hidden ? Array.from(p.querySelectorAll('[role="option"]'), (o) => o.textContent.trim()) : null;
-      });
-    const ep0 = await emojiPicker();
-    check('직접 입력 → 리스너 피커가 바로 뜬다 (칸 이름은 리스너)', !!ep0 && ep0.length > 10 && ep0.some((o) => o.includes('기본 아이콘')) && ep0.some((o) => o.includes('노우사기')) && !ep0.some((o) => o.includes('우사다 페코라')), `${ep0?.length} ${ep0?.slice(0, 3).join(' | ')}`);
-    const secs = await page.evaluate(() =>
-      Array.from(document.querySelector('[data-arca-command="dialogue-emoji-picker"]').shadowRoot.querySelectorAll('.picker .sec'), (e) => e.textContent.trim()),
-    );
-    check('리스너 피커 맨 위는 프리셋 묶음 (시트 emoji presets)', secs[0] === '프리셋' && ep0.some((o) => o.includes('나레이션')), secs.slice(0, 3).join(','));
-    await page.keyboard.type('🐰');
-    await sleep(400);
-    const ep1 = await emojiPicker();
-    check('이모지 피커에 이모지를 넣으면 그 이모지 쓰기', ep1?.length === 1 && ep1[0].includes('이 이모지 쓰기'), ep1?.join(' | '));
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    await page.keyboard.type('매니저');
-    await page.keyboard.press('Enter');
-    await sleep(800);
+    await press('Escape');
+    const s1 = await editorState();
+    check('멤버 피커 Esc → 대사 칸 (화자 없이도 쓸 수 있다)', !(await members()) && s1.open && s1.focus === 'say', s1.focus);
+    await press('F3', null, 500);
+    check('화자가 없을 때 F3 → 멤버 피커', !!(await members()) && !(await menu()));
+    await type('페코라');
+    await press('Enter');
     const r1 = await dialogueRows();
-    check(
-      '직접 입력 → 그 줄만 기타 화자 (이모지 바뀜)',
-      r1.length === 2 && !r1[0].other && r1[1].other && r1[1].name === '매니저' && !!r1[1].glyph && r1[1].glyph !== defaultGlyph,
-      JSON.stringify(r1.map((r) => [r.other, r.name])),
-    );
-    await page.keyboard.down('Shift');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.up('Shift');
-    await sleep(300);
+    check('첫 고르기 → 줄의 화자, 대사 칸으로', !(await members()) && r1[0].name.includes('페코라') && (await editorState()).focus === 'say', rowNames(r1));
+    await type('첫 줄', 100);
+    await press('Enter');
     const r2 = await dialogueRows();
-    check('기타 화자 줄의 Shift+→는 화자를 바꾸지 않는다', r2[1].other && r2[1].name === '매니저', r2[1].name);
-    await page.keyboard.press('Enter');
-    await sleep(300);
-    const r3 = await dialogueRows();
-    check('기타 화자 줄 아래 새 줄은 위 멤버 줄의 다음 차례', r3.length === 3 && !r3[2].other && r3[2].name.includes('마린'), r3.map((r) => r.name).join(','));
-    await page.keyboard.press('ArrowUp');
-    await sleep(200);
-    await page.keyboard.press('F2');
-    await sleep(300);
-    await page.keyboard.down('Control');
-    await page.keyboard.press('a');
-    await page.keyboard.up('Control');
-    await page.keyboard.type('스태프');
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    const r4 = await dialogueRows();
-    check('기타 화자 줄 F2 → 이름 고치기', r4[1].other && r4[1].name === '스태프' && r4[1].glyph === r1[1].glyph, r4[1].name);
-    await page.keyboard.press('F3');
-    await sleep(300);
-    const others = await editorQuery('.menu .menu-item[data-kind="other"] .label');
-    check('화자 목록의 기타 구역에 쓴 기타 화자', others.join(',') === '스태프', others.join(','));
-    await page.keyboard.press('Escape');
-    await sleep(300);
-    // 리스너 프리셋: 직접 입력의 리스너 피커에서 멤버 이름으로 찾아 고르면 이름 칸이 그 리스너 이름으로 채워진다 (시트 `리스너` 열)
-    await page.keyboard.press('F3');
-    await sleep(300);
-    await page.keyboard.press('0');
-    await sleep(800);
-    await page.keyboard.type('페코라');
-    await sleep(400);
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    const presetName = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-name')?.value ?? '');
-    const nameFocused = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.activeElement?.className ?? '');
-    check('리스너를 고르면 리스너 이름을 채우고 이름 칸으로', !!presetName && !presetName.includes('페코라') && nameFocused === 'other-name', `${presetName} (${nameFocused})`);
-    await page.keyboard.press('Enter');
-    await sleep(500);
-    const r5 = await dialogueRows();
-    const last = r5.find((r, i) => i > 0 && r.other && r.name === presetName);
-    check('리스너 프리셋 → 그 줄의 기타 화자', !!last, JSON.stringify(r5.map((r) => [r.other, r.name])));
-    // 프리셋: 별명(해설)으로 찾아 고르면 프리셋 이름(나레이션)을 채운다
-    await page.keyboard.press('F3');
-    await sleep(300);
-    await page.keyboard.press('0');
-    await sleep(800);
-    await page.keyboard.type('해설');
-    await sleep(400);
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    const presetPicked = await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.other-name')?.value ?? '');
-    check('프리셋을 별명으로 찾아 고르면 프리셋 이름을 채운다', presetPicked === '나레이션', presetPicked);
-    await page.keyboard.press('Enter');
-    await sleep(500);
-    // 넣지 않고 버린다 (프로필 사진 올리기는 사이트 쓰기라 하지 않는다)
-    await page.keyboard.press('Escape');
-    await sleep(300);
-    await page.keyboard.press('Escape');
-    await sleep(400);
+    check('화자가 하나면 새 줄도 같은 화자 (창은 열지 않는다)', r2.length === 2 && r2[1].name === r2[0].name && !(await members()) && !(await menu()), rowNames(r2));
+    await press('ArrowRight', 'Shift');
+    check('바꿀 화자가 없으면 Shift+→에 안내', (await editorState()).hint.includes('바꿀 화자가 없습니다'), (await editorState()).hint);
 
-    // 멤버 없이: 1단계에서 아무도 고르지 않고 다음 → 첫 줄의 직접 입력(리스너 피커)부터 → 기타 화자로만 써서 넣는다
-    await clearBody(page);
-    await page.keyboard.type('/d');
-    await sleep(800);
-    await page.keyboard.press('Enter');
-    await sleep(1500);
-    await page.keyboard.press('Escape'); // 피커 닫기
-    await sleep(300);
-    const nextOn = await page.evaluate(() => !document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.next').disabled);
-    check('멤버 없이도 다음 버튼이 켜져 있다', nextOn);
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Enter');
-    await page.keyboard.up('Control');
-    await sleep(800);
-    const noMemberTitles = await editorQuery('.menu .menu-title');
-    const ep2 = await emojiPicker();
-    check('멤버 없이 대사 쓰기 → 첫 줄의 직접 입력이 바로 열린다 (기타 구역만)', noMemberTitles.join(',') === '기타' && !!ep2, `${noMemberTitles.join(',')} ${ep2?.length}`);
-    await page.keyboard.type('🐰');
-    await sleep(400);
-    await page.keyboard.press('Enter');
-    await sleep(400);
-    await page.keyboard.type('매니저');
-    await page.keyboard.press('Enter');
-    await sleep(500);
-    await page.keyboard.type('첫 줄');
-    await page.keyboard.press('Enter');
-    await sleep(300);
-    await page.keyboard.type('둘째 줄');
+    await press('F3');
+    const mn = await menu();
+    check('화자 목록: 제목·번호·추가 항목', mn?.title === '이 대화의 화자' && mn.keys === '1+0' && mn.labels.slice(1).join(',') === '멤버 추가…,기타 화자 추가…', JSON.stringify(mn));
+    await press('+', null, 600);
+    const m1 = await members();
+    check('+ → 멤버 피커 (띠에 화자, 기타 추가 버튼 없음)', m1?.strip === 1 && !m1.addOther, `${m1?.strip} ${m1?.addOther}`);
+    for (const name of ['마린', '후레아']) {
+      await type(name);
+      await press('Enter', 'Shift', 400);
+    }
+    const m2 = await members();
+    check('Shift+Enter로 여럿 더하기 (피커는 남고 줄의 화자는 그대로)', m2?.strip === 3 && m2.query === '' && rowNames(await dialogueRows()) === rowNames(r2), `${m2?.strip} ${m2?.query}`);
+    await press('Escape', null, 500);
+    const mn2 = await menu();
+    check('메뉴에서 연 피커의 Esc → 목록의 멤버 추가…', mn2?.labels.length === 5 && mn2.labels[mn2.focus] === '멤버 추가…', JSON.stringify(mn2));
+    await page.evaluate(() => document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.menu-item[data-index="2"]').focus());
+    await press('Delete');
+    const mn3 = await menu();
+    check('안 쓴 화자 Delete로 빼기 (이웃 항목에 포커스)', mn3?.labels.length === 4 && mn3.focus === 1, JSON.stringify(mn3));
+
+    // 기타 화자 창
+    await press('0', null, 800);
+    const o0 = await other();
+    check(
+      '0 → 기타 화자 창 (프리셋·리스너, 아이콘 없음)',
+      o0?.title === '기타 화자 추가' && o0.secs[0] === '프리셋' && o0.items.some((o) => o.includes('노우사기')) && !o0.items.some((o) => o.includes('기본 아이콘')) && !o0.hasIcon && o0.focus === 'search',
+      `${o0?.title} ${o0?.secs.slice(0, 3).join(',')} ${o0?.focus}`,
+    );
+    await press('Enter');
+    check('빈 이름 Enter → 경고', !!(await other())?.status.includes('이름을 쓰거나'), (await other())?.status);
+    await type('김부장');
+    const o1 = await other();
+    check('맞는 후보가 없으면 모두 보이고 안내', !!o1?.note.includes('아이콘만') && o1.items.length === o0.items.length, `${o1?.note} ${o1?.items.length}`);
+    await press('Enter', null, 500);
+    const r3 = await dialogueRows();
+    check('친 이름 그대로 기타 화자', !(await other()) && r3[1].other && r3[1].name === '김부장', rowNames(r3));
+
+    const addOther = async (text, keys = ['Enter']) => {
+      await press('F3');
+      await press('0', null, 800);
+      await type(text);
+      for (const key of keys) await press(key);
+      await sleep(200);
+    };
+    await addOther('🍕 피자집');
+    const r4 = await dialogueRows();
+    check('이름 앞 이모지는 아이콘', r4[1].other && r4[1].name === '피자집', rowNames(r4));
+    await addOther('해설', ['ArrowDown', 'Enter']);
+    const r5 = await dialogueRows();
+    check('프리셋을 별명으로 찾아 고른다', r5[1].name === '나레이션', r5[1].name);
+    await addOther('페코라', ['ArrowDown', 'Enter']);
     const r6 = await dialogueRows();
-    check('멤버 없이: 새 줄은 윗줄의 기타 화자 그대로', r6.length === 2 && r6.every((r) => r.other && r.name === '매니저'), JSON.stringify(r6.map((r) => [r.other, r.name])));
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Enter');
-    await page.keyboard.up('Control');
+    const fan = r6[1].name;
+    check('멤버 이름으로 리스너를 찾아 고른다', r6[1].other && !!fan && !fan.includes('페코라') && fan !== '나레이션', fan);
+
+    await press('Enter');
+    const r7 = await dialogueRows();
+    check('순환에 기타 화자 포함: 마지막 화자 다음은 첫 화자', r7.length === 3 && r7[2].name === r7[0].name, rowNames(r7));
+    await press('ArrowLeft', 'Shift');
+    const r8 = await dialogueRows();
+    check('Shift+← → 기타 화자', r8[2].other && r8[2].name === fan, r8[2].name);
+
+    await press('ArrowUp');
+    await press('F2', null, 600);
+    const f0 = await other();
+    check('기타 화자 줄 F2 → 고치기 (두 줄 모두 바꾸기)', f0?.title === '기타 화자 고치기' && f0.all === '같은 화자 2줄 모두 바꾸기:true' && f0.query === fan, `${f0?.title} ${f0?.all} ${f0?.query}`);
+    await selectAll();
+    await type('찐팬');
+    await press('Enter', null, 500);
+    const r9 = await dialogueRows();
+    check('모두 바꾸기 → 두 줄이 바뀐다', r9[1].name === '찐팬' && r9[2].name === '찐팬', rowNames(r9));
+    await press('F2', null, 600);
+    await press('Tab'); // 정하기
+    await press('Tab'); // 체크박스
+    await press(' ');
+    const f1 = await other();
+    check('체크박스는 Space로 한 번 바뀐다', f1?.all.endsWith(':false'), `${f1?.all} ${f1?.focus}`);
+    await press('Tab', 'Shift');
+    await press('Tab', 'Shift');
+    await selectAll();
+    await type('구독자');
+    await press('Enter', null, 500);
+    const r10 = await dialogueRows();
+    check('이 줄만 바꾸기', r10[1].name === '구독자' && r10[2].name === '찐팬', rowNames(r10));
+
+    // 사진 (올리지 않는다: 이 대화문은 넣지 않고 버린다)
+    await press('F2', null, 600);
+    const png = join(tmpdir(), 'hololive-command-test.png');
+    writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64'));
+    const iconAt = await page.evaluate(() => {
+      const r = document.querySelector('[data-arca-command="dialogue-emoji-picker"]').shadowRoot.querySelector('.o-icon').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    const [chooser] = await Promise.all([page.waitForFileChooser({ timeout: 5000 }), page.mouse.click(iconAt.x, iconAt.y)]);
+    await chooser.accept([png]);
     await sleep(800);
+    check('사진을 고르면 자르기 창 (기타 화자 창은 남는다)', (await editorState()).crop && !!(await other()));
+    const okAt = await page.evaluate(() => {
+      const r = document.querySelector('[data-arca-command="dialogue-editor"]').shadowRoot.querySelector('.crop-ok').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(okAt.x, okAt.y);
+    await sleep(800);
+    const p1 = await other();
+    check('자른 뒤 사진 아이콘, 이름·체크 유지, 이름 칸에 포커스', p1?.photo && p1.query === '구독자' && p1.focus === 'search', `${p1?.photo} ${p1?.query} ${p1?.focus}`);
+    await press('Escape'); // 기타 화자 창
+    await press('Escape');
+    await press('Escape', null, 500);
+    check('고친 것이 있으면 Esc 두 번에 닫는다', !(await editorState()).open);
+
+    // 화자 없이 넣기 → 막고 고르게 한다. 기타 화자로만 쓴 대화문을 넣는다
+    await clearBody(page);
+    await type('/d', 800);
+    await press('Enter', null, 1500);
+    await press('Escape');
+    await type('첫 줄', 100);
+    await press('Enter', 'Control', 800);
+    const w = await members();
+    check('화자 없는 줄은 넣지 않고 고르게 한다', (await editorState()).open && !!w?.status.includes('화자를 골라야') && !(await bodyHtml(page)).includes('<table'), w?.status);
+    await press('Tab'); // 기타 화자 추가…
+    await press('Enter', null, 800);
+    check('멤버 피커의 기타 화자 추가…', !!(await other()) && !(await members()));
+    await type('매니저');
+    await press('Enter', null, 500);
+    await press('Enter');
+    await type('둘째 줄', 100);
+    const r11 = await dialogueRows();
+    check('기타 화자만: 새 줄은 같은 화자', r11.length === 2 && r11.every((r) => r.other && r.name === '매니저'), rowNames(r11));
+    await press('Enter', 'Control', 800);
     const inserted = await page.$eval('.fr-element', (e) => ({ rows: e.querySelectorAll('table tr').length, text: e.textContent ?? '' }));
-    check('멤버 없이 쓴 대화문을 넣는다', inserted.rows >= 2 && inserted.text.includes('매니저') && inserted.text.includes('둘째 줄'), `${inserted.rows} ${inserted.text.slice(0, 60)}`);
+    check(
+      '기타 화자로만 쓴 대화문을 넣는다 (이름이 같은 프리셋의 이모지)',
+      inserted.rows === 2 && inserted.text.includes('매니저') && inserted.text.includes('둘째 줄') && !inserted.text.includes('👤'),
+      `${inserted.rows} ${inserted.text.slice(0, 60)}`,
+    );
+    // 넣은 대화문의 대사 안에서 /d → 고치기
+    await page.evaluate(() => {
+      const bubble = document.querySelector('.fr-element table tr td:last-child span:last-child');
+      /** @type {HTMLElement} */ (document.querySelector('.fr-element')).focus();
+      const range = document.createRange();
+      range.selectNodeContents(bubble);
+      range.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    });
+    await sleep(300);
+    await type(' /d', 800);
+    await press('Enter', null, 1200);
+    const s2 = await editorState();
+    const r12 = await dialogueRows();
+    check('대화문 안 /d → 고치기 (피커 없이)', s2.open && s2.title === '대화문 고치기' && r12.length === 2 && r12.every((r) => r.other && r.name === '매니저') && !(await members()), `${s2.title} ${rowNames(r12)}`);
+    await press('F3');
+    const mn4 = await menu();
+    check('다시 고칠 때 화자 목록은 대화문의 화자', mn4?.labels[0] === '매니저' && mn4.labels.length === 3, JSON.stringify(mn4?.labels));
+    await press('Escape');
+    await press('Escape', null, 500);
+    check('고치지 않았으면 Esc 한 번에 닫는다', !(await editorState()).open);
     await clearBody(page);
 
     // --- 공통 설정의 동작 버튼

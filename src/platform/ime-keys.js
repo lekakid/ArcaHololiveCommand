@@ -4,13 +4,35 @@ import { log } from './log.js';
 const ECHO_MS = 300;
 
 /**
+ * 방금 미뤄서 처리한 키. 처리하면서 포커스가 다른 라우터의 입력 필드나 버튼으로 옮겨 갈 수 있어 모든 라우터가 함께 본다
+ * @type {{ key: string, until: number } | null}
+ */
+let echo = null;
+
+/**
+ * 조합 확정 뒤 한 번 더 들어온 키면 먹고 true. 라우터를 거치지 않는 keydown(버튼·목록)은 처리하기 전에 이것을 부른다.
+ * 그 밖의 키가 오면 기억한 것은 버린다
+ * @param {KeyboardEvent} e
+ */
+export function swallowImeEcho(e) {
+  const last = echo;
+  echo = null;
+  if (!last || e.isComposing || e.keyCode === 229) return false;
+  const key = e.key === 'NumpadEnter' ? 'Enter' : e.key;
+  if (last.key !== key || Date.now() >= last.until) return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  return true;
+}
+
+/**
  * 키 입력을 처리하되, IME(한글) 조합 중에 눌린 키는 조합이 끝난 뒤로 미룬다.
  *
  * 조합 중의 keydown은 e.key가 'Process'(keyCode 229)로 와서 어떤 키인지 e.code로만 알 수 있고,
  * 이때 처리하면 아직 확정되지 않은 글자를 기준으로 동작하게 된다. 그래서
  *   1. 조합 중 keydown: 처리할 키면 기본 동작만 막고 기억해 둔다
  *   2. compositionend 직후: 기억한 키를 처리한다
- *   3. 환경에 따라 같은 키의 keydown이 조합 확정 뒤 한 번 더 오면, 그 키는 먹는다
+ *   3. 환경에 따라 같은 키의 keydown이 조합 확정 뒤 한 번 더 오면, 그 키는 먹는다 (swallowImeEcho. 라우터끼리 함께 쓴다)
  *
  * @param {object} opts
  * @param {(key: string, shift: boolean) => boolean} opts.handle 키를 처리했으면 true
@@ -20,7 +42,6 @@ const ECHO_MS = 300;
 export function createKeyRouter({ handle, willHandle, beforeDeferred }) {
   let pending = null;
   let timer = 0;
-  let echo = null;
 
   function runPending() {
     clearTimeout(timer);
@@ -46,11 +67,7 @@ export function createKeyRouter({ handle, willHandle, beforeDeferred }) {
         return true;
       };
 
-      if (!composing && echo && echo.key === key && Date.now() < echo.until) {
-        echo = null;
-        return consume();
-      }
-      echo = null;
+      if (swallowImeEcho(e)) return true;
 
       if (composing) {
         if (!willHandle(key)) return false;

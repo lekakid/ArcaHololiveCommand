@@ -18,12 +18,29 @@
 }
 
 .picker[hidden],
-.search-box[hidden] {
+.search-row[hidden] {
   display: none;
+}
+
+/* slots (PickerOptions.slots)의 자리. 안의 내용이 그리드 폭을 넓히지 않게 한다 */
+.slot {
+  contain: inline-size;
+}
+
+.slot:empty {
+  display: none;
+}
+
+.search-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .search-box {
   position: relative;
+  flex: 1;
+  min-width: 0;
 }
 
 .search {
@@ -352,7 +369,7 @@ mark {
 }
 
 .picker[data-layout='grid'] .body {
-  max-height: 360px;
+  max-height: min(360px, 40vh);
   overflow-x: hidden;
   scrollbar-gutter: stable;
 }
@@ -438,4 +455,13 @@ mark {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--acc-border);
+}
+
+.status.warn {
+  color: var(--acc-warn);
+}
+
+/* slots를 쓰는 피커는 안내할 키가 많아 줄을 바꾼다 */
+.picker[data-layout='grid']:has(.slot:not(:empty)) .status {
+  white-space: normal;
 }

@@ -63,31 +63,20 @@ button {
   background: var(--acc-hover);
 }
 
-.step {
-  margin-right: 8px;
-  font-size: 12px;
-  color: var(--acc-sub);
-}
-
 /* ── 단계별로 보일 것 ── */
 
-.dialog[data-stage='members'] .rows,
-.dialog[data-stage='members'] .back,
-.dialog[data-stage='members'] .add-row,
-.dialog[data-stage='lines'] .members,
 .dialog:not([data-stage='choose']) .choices,
-.dialog[data-stage='choose'] .members,
 .dialog[data-stage='choose'] .rows,
 .dialog[data-stage='choose'] .foot button,
-.dialog[data-stage='upload'] .members,
 .dialog[data-stage='upload'] .rows,
 .dialog[data-stage='upload'] .add-row,
 .dialog:not([data-stage='upload']) .uploads,
+.dialog:not([data-stage='upload']) .back,
 .foot .skip[hidden] {
   display: none;
 }
 
-/* ── 3단계: 사진 올리기 ── */
+/* ── 사진 올리기 ── */
 
 .uploads {
   flex: 1;
@@ -147,7 +136,7 @@ button {
   margin-left: auto;
 }
 
-/* ── 0단계: 본문에 대화문이 있을 때 새로 만들지 고칠지 선택 ── */
+/* ── 선택: 본문에 대화문이 있을 때 새로 만들지 고칠지 선택 ── */
 
 .choices {
   flex: 1;
@@ -190,75 +179,6 @@ button {
   text-overflow: ellipsis;
 }
 
-/* ── 멤버 목록 (1단계: 선택, 2단계: 순환 순서 표시) ── */
-
-.members {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 12px;
-}
-
-/* 높이를 정해 두고 넘치면 안에서 스크롤한다. 피커가 이 영역 아래에 고정되어 칩이 늘어도 가리지 않게 하기 위해서다 */
-.dialog[data-stage='members'] .members {
-  box-sizing: border-box;
-  height: 132px;
-  overflow-y: auto;
-  align-content: flex-start;
-}
-
-
-.chips {
-  display: contents;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border: 1px solid var(--acc-border);
-  border-radius: 999px;
-  background: var(--acc-field);
-  font-size: 13px;
-}
-
-.chip .twemoji svg {
-  width: 18px;
-  height: 18px;
-  vertical-align: -4px;
-}
-
-.chip .x {
-  margin-left: 2px;
-  font-size: 11px;
-  color: var(--acc-sub);
-}
-
-button.chip:hover,
-button.chip:focus-visible {
-  border-color: var(--acc-warn);
-  outline: none;
-}
-
-.add-member {
-  padding: 3px 10px;
-  border: 1px dashed var(--acc-border);
-  border-radius: 999px;
-  background: none;
-  font-size: 13px;
-  color: var(--acc-sub);
-}
-
-.add-member:hover,
-.add-member:focus-visible {
-  border-color: var(--acc-active);
-  color: var(--acc-active);
-  outline: none;
-}
-
 .foot button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -295,7 +215,7 @@ button.chip:focus-visible {
   background: none;
 }
 
-/* 멤버 필드: 이모지(누르면 멤버 선택) + 이름(누르면 이 줄의 표기 이름 고치기) */
+/* 화자 칸: 이모지(누르면 화자 고르기) + 이름(누르면 이 줄의 표기 이름 고치기) */
 .who button {
   max-width: 100%;
   padding: 1px 4px;
@@ -463,17 +383,61 @@ button.chip:focus-visible {
   border-color: var(--acc-active);
 }
 
-/* ── 줄의 멤버 선택 목록 ── */
+/* 화자 고르기 창을 연 줄 */
+.who.open button.pick {
+  border: 1px solid var(--acc-active);
+  background: var(--acc-hover);
+}
 
-/* 대화상자 밖(backdrop 바로 아래)에 띄우므로 글꼴·색을 따로 정한다 (:host가 all: initial) */
+/* 화자가 없는 줄 */
+.who.none button.pick {
+  border: 1px dashed var(--acc-active);
+  color: var(--acc-active);
+}
+
+.who.none .glyph {
+  font-size: 18px;
+}
+
+.who.none button.name {
+  color: var(--acc-active);
+  cursor: pointer;
+}
+
+/* 기타 화자 줄: 이모지 칸을 점선으로 두어 멤버 줄과 구분한다 */
+.who.other button.pick {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--acc-sub) 55%, transparent);
+}
+
+.who.other .name {
+  color: var(--acc-fg);
+}
+
+.name-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--acc-fg);
+  font: inherit;
+  font-size: 11px;
+  line-height: inherit;
+  text-align: center;
+}
+
+/* ── 줄의 화자 목록 ── */
+
+/* 대화상자 밖(backdrop 바로 아래)에 띄우므로 글꼴·색을 따로 정한다 (:host가 all: initial). 화자만 스크롤하고 추가 항목은 고정한다 */
 .menu {
   position: fixed;
   z-index: 1;
   box-sizing: border-box;
-  min-width: 200px;
+  min-width: 220px;
   max-width: 280px;
-  max-height: min(320px, 60vh);
-  overflow-y: auto;
+  max-height: min(340px, calc(100vh - 16px));
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -484,20 +448,45 @@ button.chip:focus-visible {
   color: var(--acc-fg);
   box-shadow: var(--acc-shadow);
   font: 13px/1.4 system-ui, sans-serif;
-  scrollbar-width: thin;
 }
 
-.menu[hidden] {
+.menu[hidden],
+.menu-warn[hidden] {
   display: none;
 }
 
+.menu-warn {
+  flex: none;
+  padding: 2px 8px 6px;
+  color: var(--acc-warn);
+  font-size: 12px;
+}
+
 .menu-title {
+  flex: none;
   padding: 2px 8px 6px;
   font-size: 11px;
   color: var(--acc-sub);
 }
 
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--acc-border);
+}
+
 .menu-item {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -519,6 +508,12 @@ button.chip:focus-visible {
   font-size: 18px;
 }
 
+.menu-item.other .glyph {
+  border-radius: 4px;
+  outline: 1px dashed var(--acc-sub);
+  outline-offset: 2px;
+}
+
 .menu-item .label {
   flex: 1;
   min-width: 0;
@@ -533,6 +528,20 @@ button.chip:focus-visible {
   color: var(--acc-active);
   font-weight: 700;
   text-align: center;
+}
+
+.menu-item .rm {
+  flex: none;
+  color: var(--acc-sub);
+  font-size: 11px;
+}
+
+.menu-item .rm:empty {
+  display: none;
+}
+
+.menu-item .rm:hover {
+  color: var(--acc-warn);
 }
 
 .menu-item .key {
@@ -557,186 +566,15 @@ button.chip:focus-visible {
   font-weight: 600;
 }
 
+.menu-item[data-kind^='add'] .glyph,
+.menu-item[data-kind^='add'] .label {
+  color: var(--acc-active);
+}
+
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--acc-hover);
   outline: none;
-}
-
-.name-input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0 2px;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--acc-fg);
-  font: inherit;
-  font-size: 11px;
-  line-height: inherit;
-  text-align: center;
-}
-
-/* ── 기타 화자 ── */
-
-/* 기타 화자 줄: 이모지 칸을 점선으로 두어 멤버 줄과 구분한다 */
-.who.other button.pick {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--acc-sub) 55%, transparent);
-}
-
-.who.other .name {
-  color: var(--acc-fg);
-}
-
-.menu-sep {
-  flex: none;
-  height: 1px;
-  margin: 5px 4px;
-  background: var(--acc-border);
-}
-
-.menu-item.add .glyph,
-.menu-item.add .label {
-  color: var(--acc-active);
-}
-
-/* 기타 화자의 이모지 버튼 (목록 안의 직접 입력, 줄의 F2 고치기) */
-.other-emoji {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 36px;
-  height: 32px;
-  padding: 0;
-  border: 1px dashed var(--acc-active);
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.other-emoji:hover,
-.other-emoji:focus-visible {
-  background: var(--acc-hover);
-  outline: none;
-}
-
-.other-emoji:focus {
-  border-style: solid;
-}
-
-.other-emoji .twemoji svg {
-  width: 1em;
-  height: 1em;
-}
-
-.who .other-emoji {
-  font-size: 22px;
-}
-
-.other-emoji .photo {
-  width: 24px;
-  height: 24px;
-}
-
-/* 기타 화자의 사진 고르기 버튼 */
-.other-photo {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 36px;
-  height: 32px;
-  padding: 0;
-  border: 1px dashed var(--acc-border);
-  border-radius: 6px;
-  background: none;
-  color: var(--acc-sub);
-}
-
-.other-photo svg {
-  width: 18px;
-  height: 18px;
-}
-
-.other-photo:hover,
-.other-photo:focus-visible {
-  border-color: var(--acc-active);
-  background: var(--acc-hover);
-  color: var(--acc-active);
-  outline: none;
-}
-
-/* 줄에서 고칠 때는 좁은 멤버 필드 안에 이모지·사진 버튼을 나란히 둔다. `.who button`보다 우선하게 적는다 */
-.edit-icons {
-  display: flex;
-  gap: 3px;
-}
-
-.who .edit-icons button {
-  width: 36px;
-  height: 32px;
-  padding: 0;
-}
-
-.who .edit-icons .other-emoji {
-  border: 1px dashed var(--acc-active);
-}
-
-.who .edit-icons .other-emoji:focus {
-  border-style: solid;
-}
-
-.who .edit-icons .other-photo {
-  border: 1px dashed var(--acc-border);
-}
-
-.who .edit-icons .other-photo:hover,
-.who .edit-icons .other-photo:focus-visible {
-  border-color: var(--acc-active);
-}
-
-.other-form {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 6px 2px;
-}
-
-.other-fields {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.other-name {
-  flex: 1;
-  min-width: 0;
-  box-sizing: border-box;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--acc-border);
-  border-radius: 6px;
-  outline: none;
-  background: transparent;
-  color: var(--acc-fg);
-  font: inherit;
-}
-
-.other-name:focus {
-  border-color: var(--acc-active);
-}
-
-.other-note {
-  padding: 0 2px;
-  font-size: 11px;
-  color: var(--acc-sub);
 }
 
 /* ── 꼬리 ── */
@@ -757,7 +595,7 @@ button.chip:focus-visible {
   flex: 1 0 100%;
 }
 
-.dialog[data-stage='lines'] .back {
+.dialog[data-stage='lines'] .add-row {
   margin-left: auto;
 }
 

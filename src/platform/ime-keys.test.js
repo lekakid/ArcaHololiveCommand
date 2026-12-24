@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createKeyRouter } from './ime-keys.js';
+import { createKeyRouter, swallowImeEcho } from './ime-keys.js';
 
 /** keydown 이벤트 흉내. 조합 중이면 key가 'Process'로 오고 어떤 키인지는 code로만 안다 */
 function keydown(code, { composing = false, keyCode, shift = false } = {}) {
@@ -27,6 +27,7 @@ function setup({ handled = true, defer = ['Enter', 'ArrowDown'] } = {}) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  swallowImeEcho(keydown('F24')); // 앞 테스트가 남긴 기억을 버린다
 });
 
 afterEach(() => {
@@ -160,4 +161,42 @@ it('조합 확정 처리보다 같은 키가 먼저 다시 오면 지금 처리�
   vi.runAllTimers();
   expect(calls).toEqual([['before'], ['handle', 'Enter', false]]);
   expect(handle).toHaveBeenCalledTimes(1);
+});
+
+describe('다시 오는 키를 라우터끼리 함께 막는다', () => {
+  function deferEnter() {
+    const s = setup();
+    s.router.onKeyDown(keydown('Enter', { composing: true }));
+    s.router.onCompositionEnd();
+    vi.runAllTimers();
+    return s;
+  }
+
+  it('미뤄 처리하며 포커스가 다른 라우터로 옮겨 가도 먹는다', () => {
+    deferEnter();
+    const other = setup();
+    const e = keydown('Enter');
+    expect(other.router.onKeyDown(e)).toBe(true);
+    expect(e.preventDefault).toHaveBeenCalled();
+    expect(other.handle).not.toHaveBeenCalled();
+  });
+
+  it('라우터를 거치지 않는 keydown(버튼·목록)도 한 번 먹는다', () => {
+    deferEnter();
+    const e = keydown('NumpadEnter');
+    expect(swallowImeEcho(e)).toBe(true);
+    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.stopImmediatePropagation).toHaveBeenCalled();
+    expect(swallowImeEcho(keydown('Enter'))).toBe(false);
+  });
+
+  it('다른 키·조합 중 키·시간이 지난 키는 먹지 않는다', () => {
+    deferEnter();
+    expect(swallowImeEcho(keydown('Tab'))).toBe(false);
+    deferEnter();
+    expect(swallowImeEcho(keydown('Enter', { composing: true }))).toBe(false);
+    deferEnter();
+    vi.advanceTimersByTime(300);
+    expect(swallowImeEcho(keydown('Enter'))).toBe(false);
+  });
 });
